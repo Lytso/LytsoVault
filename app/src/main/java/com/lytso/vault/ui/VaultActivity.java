@@ -1034,7 +1034,10 @@ public final class VaultActivity extends Activity {
         }));
 
         View sep = UiKit.divider(this, theme);
-        LinearLayout.LayoutParams sp = UiKit.matchWrap(UiKit.dp(this, 5), UiKit.dp(this, 5));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, UiKit.dp(this, 1)));
+        sp.topMargin = UiKit.dp(this, 5);
+        sp.bottomMargin = UiKit.dp(this, 5);
         card.addView(sep, sp);
 
         card.addView(menuRow(VectorIconView.ICON_FOLDER, getString(R.string.menu_category_info), theme.text, () -> {
@@ -1047,7 +1050,11 @@ public final class VaultActivity extends Activity {
         }));
         if (rbHasItems && !VaultSession.readOnly) {
             View sep2 = UiKit.divider(this, theme);
-            card.addView(sep2, UiKit.matchWrap(UiKit.dp(this, 5), UiKit.dp(this, 5)));
+            LinearLayout.LayoutParams sp2 = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, UiKit.dp(this, 1)));
+            sp2.topMargin = UiKit.dp(this, 5);
+            sp2.bottomMargin = UiKit.dp(this, 5);
+            card.addView(sep2, sp2);
             card.addView(menuRow(VectorIconView.ICON_TRASH, getString(R.string.menu_empty_recycle), theme.danger, () -> {
                 dismissOverflowPopup();
                 confirmEmptyRecycleBin();
@@ -1055,7 +1062,11 @@ public final class VaultActivity extends Activity {
         }
 
         int popW = Math.min(UiKit.dp(this, 248), Math.round(getResources().getDisplayMetrics().widthPixels * 0.72f));
-        final PopupWindow pw = new PopupWindow(card, popW, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        card.measure(
+                View.MeasureSpec.makeMeasureSpec(popW, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int popH = card.getMeasuredHeight();
+        final PopupWindow pw = new PopupWindow(card, popW, popH, true);
         pw.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         pw.setOutsideTouchable(true);
         pw.setElevation(UiKit.dp(this, 10));

@@ -11,8 +11,8 @@ android {
         applicationId = "com.lytso.vault"
         minSdk = 23
         targetSdk = 36
-        versionCode = 20500
-        versionName = "2.5.0"
+        versionCode = 20600
+        versionName = "2.6.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")

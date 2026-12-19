@@ -104,18 +104,18 @@ public final class VectorIconView extends View {
                 c.drawLine(ox + 16 * u, oy + 9 * u, ox + 16 * u, oy + 11 * u, paint);
                 break;
             case ICON_KEY:
-                c.drawCircle(ox + 8 * u, oy + 14 * u, 4.5f * u, paint);
-                c.drawLine(ox + 11.2f * u, oy + 10.8f * u, ox + 20 * u, oy + 4 * u, paint);
-                c.drawLine(ox + 16.5f * u, oy + 6.7f * u, ox + 19 * u, oy + 9.2f * u, paint);
-                c.drawLine(ox + 19 * u, oy + 4.8f * u, ox + 21.5f * u, oy + 7.3f * u, paint);
+                c.drawCircle(ox + 8.5f * u, oy + 14.5f * u, 4.3f * u, paint);
+                c.drawLine(ox + 11.6f * u, oy + 11.4f * u, ox + 19.5f * u, oy + 4.5f * u, paint);
+                c.drawLine(ox + 16.2f * u, oy + 7.4f * u, ox + 18.6f * u, oy + 9.8f * u, paint);
+                c.drawLine(ox + 18.6f * u, oy + 5.4f * u, ox + 20.8f * u, oy + 7.6f * u, paint);
                 break;
             case ICON_FOLDER:
-                path.moveTo(ox + 3 * u, oy + 7 * u);
-                path.lineTo(ox + 9.5f * u, oy + 7 * u);
-                path.lineTo(ox + 12 * u, oy + 9.5f * u);
-                path.lineTo(ox + 21 * u, oy + 9.5f * u);
-                path.lineTo(ox + 21 * u, oy + 19 * u);
-                path.lineTo(ox + 3 * u, oy + 19 * u);
+                path.moveTo(ox + 3.5f * u, oy + 6.5f * u);
+                path.lineTo(ox + 9.5f * u, oy + 6.5f * u);
+                path.lineTo(ox + 12 * u, oy + 9 * u);
+                path.lineTo(ox + 20.5f * u, oy + 9 * u);
+                path.lineTo(ox + 20.5f * u, oy + 18.5f * u);
+                path.lineTo(ox + 3.5f * u, oy + 18.5f * u);
                 path.close();
                 c.drawPath(path, paint);
                 break;
@@ -175,10 +175,10 @@ public final class VectorIconView extends View {
                 c.drawPath(path, paint);
                 break;
             case ICON_SETTINGS: {
-                // Solid connected 8-tooth geometric gear ring (never looks like a sun!)
+                // Optically balanced 8-tooth geometric gear ring matching peer 17u icons
                 int teeth = 8;
-                double outerR = 9.8;
-                double rootR = 7.1;
+                double outerR = 8.6;
+                double rootR = 6.3;
                 double halfTip = Math.PI / 18.0;
                 double halfRoot = Math.PI / 11.5;
                 for (int i = 0; i < teeth; i++) {
@@ -194,7 +194,7 @@ public final class VectorIconView extends View {
                 }
                 path.close();
                 c.drawPath(path, paint);
-                c.drawCircle(ox + 12 * u, oy + 12 * u, 3.0f * u, paint);
+                c.drawCircle(ox + 12 * u, oy + 12 * u, 2.7f * u, paint);
                 break;
             }
             case ICON_TRASH:
@@ -207,12 +207,12 @@ public final class VectorIconView extends View {
                 c.drawPath(path, paint);
                 break;
             case ICON_SHIELD:
-                path.moveTo(ox + 12 * u, oy + 3 * u);
-                path.lineTo(ox + 20 * u, oy + 6.5f * u);
-                path.lineTo(ox + 19 * u, oy + 14 * u);
-                path.quadTo(ox + 16 * u, oy + 19 * u, ox + 12 * u, oy + 21.5f * u);
-                path.quadTo(ox + 8 * u, oy + 19 * u, ox + 5 * u, oy + 14 * u);
-                path.lineTo(ox + 4 * u, oy + 6.5f * u);
+                path.moveTo(ox + 12 * u, oy + 3.8f * u);
+                path.lineTo(ox + 19 * u, oy + 6.8f * u);
+                path.lineTo(ox + 18.3f * u, oy + 13.5f * u);
+                path.quadTo(ox + 15.8f * u, oy + 18.2f * u, ox + 12 * u, oy + 20.2f * u);
+                path.quadTo(ox + 8.2f * u, oy + 18.2f * u, ox + 5.7f * u, oy + 13.5f * u);
+                path.lineTo(ox + 5 * u, oy + 6.8f * u);
                 path.close();
                 c.drawPath(path, paint);
                 break;
@@ -328,20 +328,22 @@ public final class VectorIconView extends View {
                 c.drawCircle(ox + 15 * u, oy + 14.5f * u, 1.8f * u, paint);
                 break;
             case ICON_FINGERPRINT:
-                rect.set(ox + 6 * u, oy + 5 * u, ox + 18 * u, oy + 19 * u);
+                rect.set(ox + 4.8f * u, oy + 4.2f * u, ox + 19.2f * u, oy + 19.8f * u);
                 c.drawArc(rect, 200, 140, false, paint);
-                rect.set(ox + 8.5f * u, oy + 8 * u, ox + 15.5f * u, oy + 19 * u);
+                rect.set(ox + 7.4f * u, oy + 7.4f * u, ox + 16.6f * u, oy + 19.6f * u);
                 c.drawArc(rect, 190, 160, false, paint);
-                c.drawLine(ox + 12 * u, oy + 11 * u, ox + 12 * u, oy + 19 * u, paint);
+                rect.set(ox + 9.9f * u, oy + 10.6f * u, ox + 14.1f * u, oy + 18.8f * u);
+                c.drawArc(rect, 190, 150, false, paint);
+                c.drawLine(ox + 12 * u, oy + 11.2f * u, ox + 12 * u, oy + 19.6f * u, paint);
                 break;
             case ICON_KEYBOARD:
-                rect.set(ox + 2.5f * u, oy + 6 * u, ox + 21.5f * u, oy + 18 * u);
+                rect.set(ox + 3.2f * u, oy + 6 * u, ox + 20.8f * u, oy + 18 * u);
                 c.drawRoundRect(rect, 2 * u, 2 * u, paint);
-                c.drawLine(ox + 7 * u, oy + 14.5f * u, ox + 17 * u, oy + 14.5f * u, paint);
+                c.drawLine(ox + 7.5f * u, oy + 14.5f * u, ox + 16.5f * u, oy + 14.5f * u, paint);
                 paint.setStyle(Paint.Style.FILL);
-                c.drawCircle(ox + 7 * u, oy + 10 * u, 1.0f * u, paint);
+                c.drawCircle(ox + 7.5f * u, oy + 10 * u, 1.0f * u, paint);
                 c.drawCircle(ox + 12 * u, oy + 10 * u, 1.0f * u, paint);
-                c.drawCircle(ox + 17 * u, oy + 10 * u, 1.0f * u, paint);
+                c.drawCircle(ox + 16.5f * u, oy + 10 * u, 1.0f * u, paint);
                 break;
             case ICON_SAVE:
                 path.moveTo(ox + 5 * u, oy + 4 * u);

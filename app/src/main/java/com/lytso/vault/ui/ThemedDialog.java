@@ -154,7 +154,17 @@ public final class ThemedDialog extends Dialog {
 
             if (items != null && items.length > 0) {
                 boolean hasHeader = (title != null && title.length() > 0) || (message != null && message.length() > 0);
-                ScrollView sv = new ScrollView(ctx);
+                DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
+                final int maxListHeight = Math.round(dm.heightPixels * 0.62f);
+                // Measure tightly to content height; ONLY cap and scroll when truly taller than 62% of screen!
+                ScrollView sv = new ScrollView(ctx) {
+                    @Override
+                    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                        int capped = MeasureSpec.makeMeasureSpec(maxListHeight, MeasureSpec.AT_MOST);
+                        super.onMeasure(widthMeasureSpec, capped);
+                    }
+                };
+                sv.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
                 LinearLayout list = UiKit.vbox(ctx);
                 // Generous top/bottom/side inset when headerless so rounded corners never crowd the first item!
                 list.setPadding(
@@ -196,9 +206,6 @@ public final class ThemedDialog extends Dialog {
                 sv.addView(list);
                 LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
-                // Cap tall lists so buttons always remain visible on screen.
-                if (items.length > 7) slp.height = Math.round(dm.heightPixels * 0.48f);
                 card.addView(sv, slp);
             }
 

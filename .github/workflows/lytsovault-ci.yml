@@ -232,7 +232,7 @@ jobs:
       - name: Collect APKs, checksums and REAL size audit
         run: |
           mkdir -p dist
-          VER="${GITHUB_REF_NAME:-v2.5.0}"
+          VER="${GITHUB_REF_NAME:-v2.6.0}"
           cp app/build/outputs/apk/debug/*.apk "dist/LytsoVault-${VER}-debug.apk"
           cp app/build/outputs/apk/release/*.apk "dist/LytsoVault-${VER}-release.apk"
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
@@ -241,7 +241,7 @@ jobs:
           python3 - <<'PY' > dist/SIZE_REPORT.txt
           import zipfile, os
           from collections import defaultdict
-          p = f"dist/LytsoVault-{os.environ.get('VER','v2.5.0')}-release.apk"
+          p = f"dist/LytsoVault-{os.environ.get('VER','v2.6.0')}-release.apk"
           if not os.path.exists(p):
               import glob
               p = sorted(glob.glob("dist/*-release.apk"))[0]
@@ -276,16 +276,16 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.5.0' }}
-          name: LytsoVault ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.5.0' }} (Native Zero-Bloat)
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.6.0' }}
+          name: LytsoVault ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.6.0' }} (Native Zero-Bloat)
           draft: false
           prerelease: false
           files: dist/*
           body: |
             **LytsoVault** — single-variant (`com.lytso.vault`) pure native Android SDK edition (zero AndroidX, Material, Kotlin stdlib, OkHttp, WorkManager, Room, Joda-Time, nbvcxz, or BouncyCastle in runtime).
 
-            - Clean header long-press (`220ms`) drag-and-drop reordering clamped strictly inside the fields list rail (no 6-dot clutter or arrow noise on cards; accessible move actions kept for TalkBack & custom field dialog)
-            - Rich Recycle Bin banner showing total items, entries & groups with localized default name regardless of DB creation language
-            - Compact anchored `PopupWindow` dropdown under `⋮` (instead of full-width modal)
-            - Bounded-height multiline inputs with internal scroll + live `▲` / `▼` position indicator, safe Recycle Bin sheets, fixed headerless dialog padding
+            - Fixed `⋮` popup height explosion (replaced `matchWrap` divider with explicit `1dp` height) and pre-measured compact dropdown
+            - Replaced fixed `48%` height on long `ThemedDialog` lists with `MaxHeightScrollView` so every dialog ends flush at its last item
+            - Optically normalized Settings icons inside uniform `36dp` tinted badges + Inset Grouped section cards across all 12 Settings screens (fixed `% 5` OLED theme label)
+            - Full bilingual GPL-3.0 `README.md` with prominent attribution to KeePassDX, KeePassDroid, KeePass & Argon2, no-warranty and non-affiliation notices
             - Signed by **Lytso** (GPL-3.0). Signing mode: `${{ steps.keystore.outputs.mode }}`.

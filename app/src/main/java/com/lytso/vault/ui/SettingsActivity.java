@@ -309,6 +309,7 @@ public final class SettingsActivity extends Activity {
             case PANEL_ABOUT: buildAboutPanel(body); break;
             default: buildRootPanel(body); break;
         }
+        UiKit.groupConsecutiveRows(body, theme);
         scroll.addView(body);
         return scroll;
     }
@@ -329,7 +330,8 @@ public final class SettingsActivity extends Activity {
                 getString(R.string.set_device_unlock), getString(R.string.set_device_unlock_sub), theme.accent,
                 v -> navigateTo(PANEL_DEVICE_UNLOCK)));
         body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_PALETTE,
-                getString(R.string.set_appearance), getString(VaultTheme.THEME_NAME_RES[AppPrefs.getThemeIndex(this) % 5]),
+                getString(R.string.set_appearance),
+                getString(VaultTheme.THEME_NAME_RES[Math.max(0, AppPrefs.getThemeIndex(this)) % VaultTheme.THEME_NAME_RES.length]),
                 theme.secondary, v -> navigateTo(PANEL_APPEARANCE)));
 
         boolean unlocked = VaultSession.isUnlocked() && VaultSession.database != null;
@@ -650,13 +652,14 @@ public final class SettingsActivity extends Activity {
         if (curIdx < 0 || curIdx >= VaultTheme.THEME_NAME_RES.length) curIdx = 0;
 
         LinearLayout themeRow = UiKit.card(this, theme, true);
-        themeRow.setMinimumHeight(UiKit.dp(this, 62));
+        themeRow.setTag(UiKit.GROUPABLE_ICON_ROW_TAG);
+        themeRow.setMinimumHeight(UiKit.dp(this, 60));
         themeRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
         LinearLayout tr = UiKit.hbox(this);
-        VectorIconView pIcon = new VectorIconView(this, VectorIconView.ICON_PALETTE, theme.accent);
-        LinearLayout.LayoutParams pip = new LinearLayout.LayoutParams(UiKit.dp(this, 22), UiKit.dp(this, 22));
+        View pBadge = UiKit.iconBadge(this, theme, VectorIconView.ICON_PALETTE, theme.accent);
+        LinearLayout.LayoutParams pip = new LinearLayout.LayoutParams(UiKit.dp(this, 36), UiKit.dp(this, 36));
         pip.rightMargin = UiKit.dp(this, 14);
-        tr.addView(pIcon, pip);
+        tr.addView(pBadge, pip);
         LinearLayout ttxt = UiKit.vbox(this);
         ttxt.addView(UiKit.text(this, getString(R.string.cat_theme), 14.5f, theme.text, true));
         TextView tSub = UiKit.text(this, getString(VaultTheme.THEME_NAME_RES[curIdx]), 12f, theme.textDim, false);

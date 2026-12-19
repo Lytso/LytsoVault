@@ -800,10 +800,86 @@ public final class UiKit {
         return box;
     }
 
+    public static final String GROUPABLE_ROW_TAG = "lytso_group_row";
+    public static final String GROUPABLE_ICON_ROW_TAG = "lytso_group_icon_row";
+
+    public static View iconBadge(Context ctx, VaultTheme t, int icon, int color) {
+        int c = color == 0 ? t.accent : color;
+        FrameLayout badge = new FrameLayout(ctx);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(VaultTheme.withAlpha(c, t.isDark ? 36 : 24));
+        bg.setCornerRadius(dp(ctx, 10));
+        badge.setBackground(bg);
+        VectorIconView iv = new VectorIconView(ctx, icon, c);
+        badge.addView(iv, new FrameLayout.LayoutParams(dp(ctx, 19), dp(ctx, 19), Gravity.CENTER));
+        return badge;
+    }
+
+    /**
+     * Groups consecutive Settings rows into single calm Inset Grouped cards (Gestalt common region),
+     * cutting border noise while keeping crisp inset hairline dividers aligned beneath row text.
+     */
+    public static void groupConsecutiveRows(LinearLayout container, VaultTheme t) {
+        int i = 0;
+        while (i < container.getChildCount()) {
+            View child = container.getChildAt(i);
+            Object tag = child.getTag();
+            boolean isGroupable = GROUPABLE_ROW_TAG.equals(tag) || GROUPABLE_ICON_ROW_TAG.equals(tag);
+            if (!isGroupable) {
+                i++;
+                continue;
+            }
+            int start = i;
+            int end = i;
+            while (end < container.getChildCount()) {
+                Object t2 = container.getChildAt(end).getTag();
+                if (!GROUPABLE_ROW_TAG.equals(t2) && !GROUPABLE_ICON_ROW_TAG.equals(t2)) break;
+                end++;
+            }
+            LinearLayout group = vbox(container.getContext());
+            GradientDrawable gBg = new GradientDrawable();
+            gBg.setColor(t.surface);
+            gBg.setCornerRadius(dp(container.getContext(), 16));
+            gBg.setStroke(Math.max(1, dp(container.getContext(), 1)), t.border);
+            group.setBackground(gBg);
+            group.setClipToOutline(true);
+
+            java.util.ArrayList<View> pulled = new java.util.ArrayList<View>();
+            for (int k = start; k < end; k++) pulled.add(container.getChildAt(k));
+            for (int k = end - 1; k >= start; k--) container.removeViewAt(k);
+
+            for (int k = 0; k < pulled.size(); k++) {
+                View r = pulled.get(k);
+                boolean hasIcon = GROUPABLE_ICON_ROW_TAG.equals(r.getTag());
+                if (k > 0) {
+                    View div = new View(container.getContext());
+                    div.setBackgroundColor(VaultTheme.withAlpha(t.border, t.isDark ? 160 : 190));
+                    LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(container.getContext(), 0.75f)));
+                    dlp.leftMargin = dp(container.getContext(), hasIcon ? 66 : 16);
+                    group.addView(div, dlp);
+                }
+                // Strip individual outer card frame; keep crisp flat ripple inside grouped card
+                GradientDrawable mask = new GradientDrawable();
+                mask.setColor(Color.WHITE);
+                r.setBackground(r.isClickable()
+                        ? new RippleDrawable(ColorStateList.valueOf(VaultTheme.withAlpha(t.accent, 36)), null, mask)
+                        : null);
+                r.setPadding(dp(container.getContext(), 16), dp(container.getContext(), 13),
+                        dp(container.getContext(), 16), dp(container.getContext(), 13));
+                group.addView(r, matchWrap(0, 0));
+            }
+            LinearLayout.LayoutParams glp = matchWrap(0, dp(container.getContext(), 12));
+            container.addView(group, start, glp);
+            i = start + 1;
+        }
+    }
+
     public static LinearLayout switchRow(Context ctx, VaultTheme t, String title, String subtitle,
                                          boolean checked, final BoolCallback onChange) {
         LinearLayout card = card(ctx, t, true);
-        card.setMinimumHeight(dp(ctx, 58));
+        card.setTag(GROUPABLE_ROW_TAG);
+        card.setMinimumHeight(dp(ctx, 56));
         card.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout row = hbox(ctx);
         LinearLayout txt = vbox(ctx);
@@ -837,14 +913,15 @@ public final class UiKit {
     public static LinearLayout actionRow(Context ctx, VaultTheme t, int icon, String title,
                                          String subtitle, int tint, View.OnClickListener onClick) {
         LinearLayout card = card(ctx, t, onClick != null);
-        card.setMinimumHeight(dp(ctx, 60));
+        card.setTag(icon > 0 ? GROUPABLE_ICON_ROW_TAG : GROUPABLE_ROW_TAG);
+        card.setMinimumHeight(dp(ctx, 58));
         card.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout row = hbox(ctx);
         if (icon > 0) {
-            VectorIconView iv = new VectorIconView(ctx, icon, tint == 0 ? t.accent : tint);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(ctx, 22), dp(ctx, 22));
+            View badge = iconBadge(ctx, t, icon, tint);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(ctx, 36), dp(ctx, 36));
             lp.rightMargin = dp(ctx, 14);
-            row.addView(iv, lp);
+            row.addView(badge, lp);
         }
         LinearLayout txt = vbox(ctx);
         TextView tvTitle = text(ctx, title, 14.5f, t.text, true);
@@ -852,7 +929,7 @@ public final class UiKit {
         txt.addView(tvTitle);
         if (subtitle != null && !subtitle.isEmpty()) {
             TextView sub = text(ctx, subtitle, 12f, t.textDim, false);
-            sub.setPadding(0, dp(ctx, 3), 0, 0);
+            sub.setPadding(0, dp(ctx, 2), 0, 0);
             sub.setMaxLines(2);
             sub.setEllipsize(TextUtils.TruncateAt.END);
             txt.addView(sub);

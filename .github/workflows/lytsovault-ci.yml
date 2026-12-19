@@ -182,8 +182,19 @@ jobs:
           assert e_add.history and e_add.history[0].password == "p@ss<>&\"'123", f"History mismatch: {e_add.history[0].password}"
           assert e_add.get_custom_property("RecoveryCode") == "LINE1\nLINE2\nLINE3", "Multiline custom field mismatch!"
           # Verify CustomData lytsovault.field_order round-trips cleanly & keeps standard XML compatibility
-          assert "lytsovault.field_order" in e_add.custom_data, f"Missing CustomData field_order: {e_add.custom_data}"
-          assert e_add.custom_data["lytsovault.field_order"].splitlines()[0] == "RecoveryCode", f"Order wrong: {e_add.custom_data}"
+          xml_root = ET.fromstring(kp.xml())
+          cd_map = {}
+          for en_node in xml_root.findall('./Root/Group/Entry'):
+              t_node = None
+              for s_node in en_node.findall('./String'):
+                  if s_node.findtext('Key') == 'Title':
+                      t_node = s_node.findtext('Value')
+                      break
+              if t_node == 'AddedByLytso':
+                  for it in en_node.findall('./CustomData/Item'):
+                      cd_map[it.findtext('Key')] = it.findtext('Value') or ''
+          assert "lytsovault.field_order" in cd_map, f"Missing CustomData field_order: {cd_map}"
+          assert cd_map["lytsovault.field_order"].splitlines()[0] == "RecoveryCode", f"Order wrong: {cd_map}"
           icons = custom_icon_pngs(kp)
           assert len(icons) >= 1 and icons[0].startswith(b"\x89PNG\r\n\x1a\n"), f"CustomIcon PNG invalid: {len(icons)}"
           assert len(e_add.attachments) == 1 and e_add.attachments[0].data == b"lytso-attachment-data", "Attachment mismatch!"

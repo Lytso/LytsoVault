@@ -1,39 +1,45 @@
 plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.kotlin.parcelize)
-    alias(libs.plugins.ksp)
-}
-
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
+    id("com.android.application")
 }
 
 android {
-    namespace = "com.kunzisoft.keepass"
+    namespace = "com.lytso.vault"
     compileSdk = 36
-
-    val gmsPackage = "com.google.android.gms"
-    val credManagerPackage = "com.android.credentialmanager"
+    ndkVersion = "25.2.9519653"
 
     defaultConfig {
         applicationId = "com.lytso.vault"
         minSdk = 23
         targetSdk = 36
-        versionCode = 10100
-        versionName = "1.1.0"
-        multiDexEnabled = true
+        versionCode = 20000
+        versionName = "2.0.0"
 
-        testApplicationId = "com.lytso.vault.tests"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
 
-        buildConfigField("String", "GOOGLE_PLAY_SERVICES_PACKAGE", "\"$gmsPackage\"")
-        buildConfigField("String", "CREDENTIAL_MANAGER_SERVICES_PACKAGE", "\"$credManagerPackage\"")
-        buildConfigField("String[]", "ICON_PACKS", "{\"classic\",\"material\"}")
-        
-        manifestPlaceholders["googleAndroidBackupAPIKey"] = "unused"
-        manifestPlaceholders["googlePlayServicesPackage"] = gmsPackage
-        manifestPlaceholders["credentialManagerPackage"] = credManagerPackage
+        externalNativeBuild {
+            cmake {
+                cFlags += listOf(
+                    "-std=c89",
+                    "-Os",
+                    "-flto",
+                    "-ffunction-sections",
+                    "-fdata-sections",
+                    "-fvisibility=hidden",
+                    "-pthread",
+                    "-DNDEBUG"
+                )
+            }
+        }
+
+        resourceConfigurations += listOf("en", "pt-rBR")
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/jni/argon2/CMakeLists.txt")
+        }
     }
 
     signingConfigs {
@@ -49,19 +55,19 @@ android {
     }
 
     buildTypes {
-        release {
+        getByName("debug") {
             isMinifyEnabled = false
+            isShrinkResources = false
+        }
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
-    }
-
-    buildFeatures {
-        buildConfig = true
-    }
-
-    dependenciesInfo {
-        includeInApk = false
-        includeInBundle = false
     }
 
     flavorDimensions += "version"
@@ -69,102 +75,39 @@ android {
         create("libre") {
             dimension = "version"
             applicationIdSuffix = ".libre"
-            buildConfigField("String", "BUILD_VERSION", "\"libre\"")
-            buildConfigField("boolean", "CLOSED_STORE", "false")
-            buildConfigField("String[]", "STYLES_DISABLED", "{}")
-            buildConfigField("String[]", "ICON_PACKS_DISABLED", "{}")
         }
         create("free") {
             dimension = "version"
             applicationIdSuffix = ".free"
-            buildConfigField("String", "BUILD_VERSION", "\"free\"")
-            buildConfigField("boolean", "CLOSED_STORE", "true")
-            buildConfigField("String[]", "STYLES_DISABLED", "{}")
-            buildConfigField("String[]", "ICON_PACKS_DISABLED", "{}")
-            manifestPlaceholders["googleAndroidBackupAPIKey"] = "unused"
         }
-    }
-
-    sourceSets {
-        getByName("libre") {
-            res.srcDirs("src/libre/res")
-        }
-        getByName("free") {
-            res.srcDirs("src/free/res")
-        }
-    }
-
-    testOptions {
-        unitTests.isIncludeAndroidResources = true
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = "17"
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
     }
 
     packaging {
         resources {
-            pickFirsts.add("META-INF/versions/9/OSGI-INF/MANIFEST.MF")
-            // Same MIT license file in bcprov, bcutil and bcpkix since 1.85
-            pickFirsts.add("META-INF/LICENSE.md")
+            excludes += listOf(
+                "META-INF/*.kotlin_module",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/DEPENDENCIES",
+                "DebugProbesKt.bin"
+            )
         }
     }
 
-    @Suppress("UnstableApiUsage")
-    androidResources {
-        generateLocaleConfig = true
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = true
+        disable += listOf("MissingTranslation", "ExpiredTargetSdkVersion")
     }
 }
 
+// Zero runtime third-party dependencies! Pure Android SDK + minimal C Argon2id.
 dependencies {
-    implementation(libs.kotlin.stdlib)
-    implementation(libs.kotlinx.coroutines.core)
-    implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.androidx.multidex)
-    implementation(libs.androidx.appcompat)
-    implementation(libs.androidx.preference.ktx)
-    implementation(libs.androidx.cardview)
-    implementation(libs.androidx.constraintlayout)
-    implementation(libs.androidx.viewpager2)
-    implementation(libs.androidx.documentfile)
-    implementation(libs.androidx.biometric)
-    implementation(libs.androidx.media)
-    // Lifecycle - ViewModel - Coroutines
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.process)
-    implementation(libs.androidx.lifecycle.service)
-    implementation(libs.androidx.fragment.ktx)
-    implementation(libs.google.material)
-    // Token auto complete
-    // From sources until https://github.com/splitwise/TokenAutoComplete/pull/422 fixed
-    implementation(libs.tokenautocomplete)
-    // Database
-    implementation(libs.androidx.room.runtime)
-    ksp(libs.androidx.room.compiler)
-    // Utilities
-    implementation(libs.androidx.autofill)
-    implementation(libs.joda.time)
-    implementation(libs.taptargetview)
-    implementation(libs.commons.io)
-    // Credentials
-    implementation(libs.nbvcxz)
-    implementation(libs.androidx.credentials)
-    // Cloud Sync (LytsoVault)
-    implementation(libs.okhttp)
-    implementation(libs.androidx.work.runtime.ktx)
-    implementation(libs.androidx.browser)
-    // Modules import
-    implementation(project(":database"))
-    implementation(project(":icon-pack"))
-    // Tests
-    testImplementation(libs.junit)
-    testImplementation(libs.org.json)
-    testImplementation(libs.robolectric)
-    testImplementation(libs.androidx.test.core)
-    androidTestImplementation(libs.androidx.test.runner)
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

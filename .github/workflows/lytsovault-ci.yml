@@ -46,16 +46,16 @@ jobs:
             echo "mode=debug-fallback-key" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Run Cloud Sync Unit Tests
-        run: ./gradlew :app:testLibreDebugUnitTest --tests "com.lytso.vault.cloudsync.*" --no-daemon
+      - name: Run Core Crypto, KDBX & Cloud Sync Unit Tests
+        run: ./gradlew :app:testLibreDebugUnitTest --no-daemon
 
       - name: Build Debug and Release APKs (libre & free)
         run: ./gradlew :app:assembleLibreDebug :app:assembleFreeDebug :app:assembleLibreRelease :app:assembleFreeRelease --no-daemon
 
-      - name: Collect APKs and checksums
+      - name: Collect APKs, checksums and REAL size audit
         run: |
           mkdir -p dist
-          VER="${GITHUB_REF_NAME:-v1.0.0}"
+          VER="${GITHUB_REF_NAME:-v2.0.0}"
           cp app/build/outputs/apk/libre/debug/*.apk "dist/LytsoVault-${VER}-libre-debug.apk"
           cp app/build/outputs/apk/free/debug/*.apk "dist/LytsoVault-${VER}-free-debug.apk"
           cp app/build/outputs/apk/libre/release/*.apk "dist/LytsoVault-${VER}-libre-release.apk"
@@ -63,6 +63,33 @@ jobs:
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
           ls -lh dist/
           cat dist/SHA256SUMS.txt
+          python3 - <<'PY' > dist/SIZE_REPORT.txt
+          import zipfile, os
+          from collections import defaultdict
+          p = f"dist/LytsoVault-{os.environ.get('VER','v2.0.0')}-libre-release.apk"
+          if not os.path.exists(p):
+              import glob
+              p = sorted(glob.glob("dist/*-libre-release.apk"))[0]
+          print(f"APK file size: {os.path.getsize(p):,} B ({os.path.getsize(p)/1024:.1f} KB)")
+          buckets = defaultdict(lambda: [0, 0, 0])
+          with zipfile.ZipFile(p) as z:
+              raw = sum(i.file_size for i in z.infolist())
+              print(f"TOTAL UNCOMPRESSED: {raw:,} B ({raw/1024:.1f} KB)")
+              for i in z.infolist():
+                  n = i.filename
+                  if n.endswith(".dex"): k = "DEX"
+                  elif n.startswith("lib/"): k = "lib/" + n.split("/")[1]
+                  elif n == "resources.arsc": k = "resources.arsc"
+                  elif n.startswith("res/"): k = "res/"
+                  elif n.startswith("META-INF/"): k = "META-INF/"
+                  else: k = n
+                  buckets[k][0] += 1
+                  buckets[k][1] += i.file_size
+                  buckets[k][2] += i.compress_size
+          for k, (c, r, cm) in sorted(buckets.items(), key=lambda x: -x[1][1]):
+              print(f"  {k:22s} files={c:3d}  raw={r/1024:7.1f} KB  comp={cm/1024:7.1f} KB")
+          PY
+          cat dist/SIZE_REPORT.txt
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
@@ -74,17 +101,16 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
-          name: LytsoVault ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.0.0' }}
+          name: LytsoVault ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.0.0' }} (Native Zero-Bloat)
           draft: false
           prerelease: false
           files: dist/*
           body: |
-            Automated build of **LytsoVault** (forked from KeePassDX / KeePassDroid under GPL-3.0).
+            **LytsoVault** — pure native Android SDK edition (zero AndroidX, Material, Kotlin stdlib, OkHttp, WorkManager, Room, Joda-Time, nbvcxz, or BouncyCastle in runtime).
 
-            ### Assets
-            - `libre-debug` / `free-debug` APKs
-            - `libre-release` / `free-release` APKs
-            - `SHA256SUMS.txt`
-
-            Signing mode: `${{ steps.keystore.outputs.mode }}` (add `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` secrets for a persistent Play Store signing key).
+            - Lossless KDBX 3.1 / 4.0 / 4.1 engine (AES-256-CBC, ChaCha20, Twofish-256, Argon2id/Argon2d C/JNI, AES-KDF, Salsa20/ChaCha20 inner streams, XML v1/v2 keyfiles)
+            - All 5 Cloud Sync safety locks (S3/R2/MinIO, WebDAV, Google Drive `drive.file`, Keystore AES-256-GCM secrets, `JobScheduler`)
+            - 5 paired Swiss-Terminal themes, live Canvas TOTP ring & entropy meter, native `BiometricPrompt`, `AutofillService`, `en` + `pt-rBR`
+            - Previous heavy fork preserved on branch `legacy-v1.1` / tag `v1.1.0`
+            - Signed by **Lytso** (GPL-3.0). Signing mode: `${{ steps.keystore.outputs.mode }}`.

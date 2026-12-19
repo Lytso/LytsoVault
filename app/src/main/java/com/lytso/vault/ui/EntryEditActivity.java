@@ -29,8 +29,10 @@ import android.text.TextWatcher;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -174,9 +176,17 @@ public final class EntryEditActivity extends Activity {
     private LinearLayout fieldsContainer, attContainer;
     private UiKit.ProgressOverlay overlay;
 
-    // Zero-flicker native drag-and-drop state
+    private static final long DRAG_HOLD_MS = 220L;
+    private static final int A11Y_MOVE_UP = 0x7F0A1101;
+    private static final int A11Y_MOVE_DOWN = 0x7F0A1102;
+
+    // Zero-flicker native long-press drag-and-drop state (clamped strictly inside fieldsContainer)
     private boolean dragging = false;
     private boolean settling = false;
+    private int touchSlopPx = 12;
+    private float holdDownRawX = 0f;
+    private float holdDownRawY = 0f;
+    private Runnable pendingDragRunnable = null;
     private String dragToken = null;
     private View dragView = null;
     private ImageView dragGhost = null;
@@ -210,6 +220,7 @@ public final class EntryEditActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (!VaultSession.isUnlocked() || VaultSession.readOnly) { finish(); return; }
+        touchSlopPx = ViewConfiguration.get(this).getScaledTouchSlop();
         entryUuid = getIntent().getStringExtra(EXTRA_ENTRY_UUID);
         groupUuid = getIntent().getStringExtra(EXTRA_GROUP_UUID);
         KdbxDatabase db = VaultSession.database;
@@ -523,48 +534,84 @@ public final class EntryEditActivity extends Activity {
     private LinearLayout wrapStandardCard(final String token, String label, View content) {
         final LinearLayout card = UiKit.card(this, theme, false);
         LinearLayout header = UiKit.hbox(this);
-
-        View grip = makeDragHandle(token, card);
-        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(dp(34), dp(34));
-        glp.rightMargin = dp(6);
-        header.addView(grip, glp);
+        header.setMinimumHeight(dp(34));
+        header.setPadding(dp(2), dp(2), dp(2), dp(4));
 
         TextView tv = UiKit.mono(this, label.toUpperCase(Locale.getDefault()), 10.5f, theme.accent, true);
         header.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        View up = UiKit.iconButton(this, VectorIconView.ICON_ARROW_UP, theme.textDim, 32, v -> moveTokenAnimated(token, -1));
-        View down = UiKit.iconButton(this, VectorIconView.ICON_ARROW_DOWN, theme.textDim, 32, v -> moveTokenAnimated(token, 1));
-        header.addView(up);
-        header.addView(down);
-        tokenArrows.put(token, new View[]{ up, down });
-        card.addView(header, UiKit.matchWrap(0, dp(6)));
+        attachHeaderLongPressDrag(token, card, header);
+
+        card.addView(header, UiKit.matchWrap(0, dp(4)));
         card.addView(content);
         card.setLayoutParams(UiKit.matchWrap(0, dp(10)));
         return card;
     }
 
-    private View makeDragHandle(final String token, final View card) {
-        FrameLayout box = new FrameLayout(this);
-        VectorIconView grip = new VectorIconView(this, VectorIconView.ICON_DRAG_HANDLE, theme.textDim);
-        int pad = dp(6);
-        grip.setPadding(pad, pad, pad, pad);
-        box.addView(grip, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        box.setOnTouchListener((v, ev) -> {
+    /**
+     * Press-and-hold (220ms) anywhere on a field header lifts & drags the card cleanly without
+     * 6-dot icons or arrow clutter, while keeping TalkBack move actions accessible.
+     */
+    private void attachHeaderLongPressDrag(final String token, final View card, final View header) {
+        header.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                int idx = orderedTokens.indexOf(token);
+                if (idx > 0) {
+                    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+                            A11Y_MOVE_UP, getString(R.string.label_move_up)));
+                }
+                if (idx >= 0 && idx < orderedTokens.size() - 1) {
+                    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+                            A11Y_MOVE_DOWN, getString(R.string.label_move_down)));
+                }
+            }
+
+            @Override
+            public boolean performAccessibilityAction(View host, int action, Bundle args) {
+                if (action == A11Y_MOVE_UP) { moveTokenAnimated(token, -1); return true; }
+                if (action == A11Y_MOVE_DOWN) { moveTokenAnimated(token, 1); return true; }
+                return super.performAccessibilityAction(host, action, args);
+            }
+        });
+
+        header.setOnTouchListener((v, ev) -> {
             switch (ev.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    cancelPendingDrag();
                     if (!dragging && !settling) {
-                        beginDrag(token, card, ev.getRawY());
+                        holdDownRawX = ev.getRawX();
+                        holdDownRawY = ev.getRawY();
+                        lastDragRawY = holdDownRawY;
+                        pendingDragRunnable = () -> {
+                            pendingDragRunnable = null;
+                            if (!dragging && !settling && UiKit.isAlive(EntryEditActivity.this)) {
+                                beginDrag(token, card, lastDragRawY);
+                            }
+                        };
+                        dragHandler.postDelayed(pendingDragRunnable, DRAG_HOLD_MS);
                         return true;
                     }
                     return false;
                 case MotionEvent.ACTION_MOVE:
+                    lastDragRawY = ev.getRawY();
                     if (dragging && dragView == card) {
                         updateDragPosition(ev.getRawY());
+                        return true;
+                    }
+                    if (pendingDragRunnable != null) {
+                        float dx = Math.abs(ev.getRawX() - holdDownRawX);
+                        float dy = Math.abs(ev.getRawY() - holdDownRawY);
+                        if (dx > touchSlopPx || dy > touchSlopPx) {
+                            cancelPendingDrag();
+                            return false;
+                        }
                         return true;
                     }
                     return false;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
+                    cancelPendingDrag();
                     if (dragging && dragView == card) {
                         finishDrag();
                         return true;
@@ -573,7 +620,13 @@ public final class EntryEditActivity extends Activity {
             }
             return false;
         });
-        return box;
+    }
+
+    private void cancelPendingDrag() {
+        if (pendingDragRunnable != null) {
+            dragHandler.removeCallbacks(pendingDragRunnable);
+            pendingDragRunnable = null;
+        }
     }
 
     private void beginDrag(String token, View card, float rawY) {
@@ -646,14 +699,26 @@ public final class EntryEditActivity extends Activity {
         scroll.getLocationInWindow(scrollLoc);
         fieldsContainer.getLocationInWindow(contLoc);
 
-        float ghostTopInOuter = (rawY - dragTouchOffsetY) - outerLoc[1];
-        float minTop = (scrollLoc[1] - outerLoc[1]) - dp(12);
-        float maxTop = (scrollLoc[1] + scroll.getHeight() - outerLoc[1]) - dragGhost.getHeight() + dp(12);
-        ghostTopInOuter = Math.max(minTop, Math.min(maxTop, ghostTopInOuter));
+        float rawGhostTop = (rawY - dragTouchOffsetY) - outerLoc[1];
+        float containerTopInOuter = contLoc[1] - outerLoc[1];
+        // Bottom edge of the last real card (exclude trailing 10dp bottomMargin so card stops flush before + Add Field!)
+        float containerContentBot = containerTopInOuter + Math.max(0, fieldsContainer.getHeight() - dp(10));
+        float containerMaxTop = containerContentBot - dragGhost.getHeight();
+        float scrollVisTop = scrollLoc[1] - outerLoc[1];
+        float scrollVisMaxTop = (scrollLoc[1] + scroll.getHeight() - outerLoc[1]) - dragGhost.getHeight();
+
+        // Hard mechanical rail: ghost NEVER leaves fieldsContainer bounds (never drifts into + Add Field / Tags / Attachments!)
+        float minTop = Math.max(containerTopInOuter, scrollVisTop);
+        float maxTop = Math.min(containerMaxTop, scrollVisMaxTop);
+        if (minTop > maxTop) {
+            minTop = containerTopInOuter;
+            maxTop = Math.max(containerTopInOuter, containerMaxTop);
+        }
+        float ghostTopInOuter = Math.max(minTop, Math.min(maxTop, rawGhostTop));
         dragGhost.setTranslationY(ghostTopInOuter);
 
-        // Compute ghost center inside fieldsContainer (automatically accounts for live auto-scroll!)
-        float ghostCenterInContainer = (ghostTopInOuter + dragGhost.getHeight() * 0.5f) - (contLoc[1] - outerLoc[1]);
+        // Compute ghost center inside fieldsContainer (automatically tracks live auto-scroll!)
+        float ghostCenterInContainer = (ghostTopInOuter + dragGhost.getHeight() * 0.5f) - containerTopInOuter;
         int nextIdx = computeTargetIndex(ghostCenterInContainer);
         if (nextIdx != dragTargetIdx) {
             dragTargetIdx = nextIdx;
@@ -661,14 +726,16 @@ public final class EntryEditActivity extends Activity {
             animateDragNeighbors();
         }
 
-        // Smooth edge auto-scroll speed proportional to proximity to ScrollView top / bottom edges
+        // Bounded edge auto-scroll: ONLY scrolls while fieldsContainer itself still has cards beyond viewport edge!
         int topZone = scrollLoc[1] + dp(72);
         int botZone = scrollLoc[1] + scroll.getHeight() - dp(84);
+        boolean hasFieldsAbove = containerTopInOuter < scrollVisTop - 2f;
+        boolean hasFieldsBelow = containerContentBot > (scrollLoc[1] + scroll.getHeight() - outerLoc[1]) + 2f;
         int newSpeed = 0;
-        if (rawY < topZone) {
+        if (rawY < topZone && hasFieldsAbove) {
             float factor = Math.min(1f, (topZone - rawY) / Math.max(1f, dp(72)));
             newSpeed = -Math.max(dp(4), Math.round(factor * dp(15)));
-        } else if (rawY > botZone) {
+        } else if (rawY > botZone && hasFieldsBelow) {
             float factor = Math.min(1f, (rawY - botZone) / Math.max(1f, dp(84)));
             newSpeed = Math.max(dp(4), Math.round(factor * dp(15)));
         }
@@ -770,6 +837,7 @@ public final class EntryEditActivity extends Activity {
     }
 
     private void cleanupDragOverlay() {
+        cancelPendingDrag();
         autoScrollSpeedPx = 0;
         dragHandler.removeCallbacks(autoScrollTick);
         dragging = false;
@@ -806,11 +874,8 @@ public final class EntryEditActivity extends Activity {
 
         final LinearLayout card = UiKit.card(this, theme, false);
         LinearLayout header = UiKit.hbox(this);
-
-        View grip = makeDragHandle(token, card);
-        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(dp(34), dp(34));
-        glp.rightMargin = dp(6);
-        header.addView(grip, glp);
+        header.setMinimumHeight(dp(34));
+        header.setPadding(dp(2), dp(2), dp(2), dp(4));
 
         LinearLayout titleWrap = UiKit.vbox(this);
         d.tvKey = UiKit.mono(this, d.key.toUpperCase(Locale.getDefault()), 10.5f, theme.accent, true);
@@ -818,15 +883,11 @@ public final class EntryEditActivity extends Activity {
         titleWrap.addView(d.tvKey);
         titleWrap.addView(d.tvBadges);
         header.addView(titleWrap, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        attachHeaderLongPressDrag(token, card, titleWrap);
 
-        d.btnUp = UiKit.iconButton(this, VectorIconView.ICON_ARROW_UP, theme.textDim, 30, v -> moveTokenAnimated(token, -1));
-        d.btnDown = UiKit.iconButton(this, VectorIconView.ICON_ARROW_DOWN, theme.textDim, 30, v -> moveTokenAnimated(token, 1));
         View btnActions = UiKit.iconButton(this, VectorIconView.ICON_TAG_MORE, theme.accent, 34,
                 v -> showCustomFieldDialog(d, token, false));
-        header.addView(d.btnUp);
-        header.addView(d.btnDown);
         header.addView(btnActions);
-        tokenArrows.put(token, new View[]{ d.btnUp, d.btnDown });
 
         // Bounded multiline box with internal scroll + ▲/▼ scroll indicator!
         d.valBox = UiKit.multilineField(this, theme, getString(R.string.hint_field_value), 2, 5, prot);

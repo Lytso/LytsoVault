@@ -317,11 +317,15 @@ public final class UiKit {
             String uuid = group.childText("UUID", "");
             String rawName = group.childText("Name", "");
             String rbUuid = db.getRecycleBinUuid();
-            if ((rbUuid != null && rbUuid.equals(uuid)) || "Recycle Bin".equalsIgnoreCase(rawName)) {
+            if ((rbUuid != null && rbUuid.equals(uuid))
+                    || "Recycle Bin".equalsIgnoreCase(rawName)
+                    || "Lixeira".equalsIgnoreCase(rawName)) {
                 return ctx.getString(R.string.label_recycle_bin);
             }
             String tplUuid = db.getTemplatesGroupUuid();
-            if ((tplUuid != null && tplUuid.equals(uuid)) || "Templates".equalsIgnoreCase(rawName)) {
+            if ((tplUuid != null && tplUuid.equals(uuid))
+                    || "Templates".equalsIgnoreCase(rawName)
+                    || "Modelos".equalsIgnoreCase(rawName)) {
                 return ctx.getString(R.string.label_templates);
             }
             if (!rawName.isEmpty()) return rawName;

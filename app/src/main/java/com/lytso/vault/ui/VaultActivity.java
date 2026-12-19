@@ -17,6 +17,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
@@ -39,6 +40,7 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -191,6 +193,8 @@ public final class VaultActivity extends Activity {
     private TextView tvBanner;
     private UiKit.ProgressOverlay overlay;
     private View sidebarScrim;
+    private View overflowBtn;
+    private PopupWindow overflowPopup;
     private LinearLayout sidebarPanel;
     private View sidebarStatusDot;
     private TextView sidebarStatusText;
@@ -246,12 +250,14 @@ public final class VaultActivity extends Activity {
     protected void onPause() {
         super.onPause();
         totpHandler.removeCallbacks(totpTick);
+        dismissOverflowPopup();
         cancelDrawerAnim();
     }
 
     @Override
     protected void onDestroy() {
         totpHandler.removeCallbacks(totpTick);
+        dismissOverflowPopup();
         cancelDrawerAnim();
         BiometricHelper.onActivityDestroyed(this);
         super.onDestroy();
@@ -298,9 +304,10 @@ public final class VaultActivity extends Activity {
                 refreshData();
             });
         }));
-        actions.addView(UiKit.iconButton(this, VectorIconView.ICON_MORE, theme.text, 36, v -> {
+        overflowBtn = UiKit.iconButton(this, VectorIconView.ICON_MORE, theme.text, 36, v -> {
             if (UiKit.allowNav()) showOverflowMenu();
-        }));
+        });
+        actions.addView(overflowBtn);
 
         String title = VaultSession.vaultLabel.isEmpty() ? db.getDatabaseName() : VaultSession.vaultLabel;
         mainContent.addView(UiKit.topBarWithLeading(this, theme, title, menuBtn, actions));
@@ -730,9 +737,28 @@ public final class VaultActivity extends Activity {
         XmlNode cur = currentGroup();
         boolean inRecycle = cur != null && db.isInRecycleBin(cur);
         if (inRecycle) {
-            tvBanner.setText(getString(R.string.label_recycle_bin_banner));
+            int rbEntries = KdbxDatabase.countEntriesRec(cur);
+            int rbGroups = KdbxDatabase.countSubgroupsRec(cur);
+            int rbTotal = rbEntries + rbGroups;
+            String rbTitle = UiKit.displayGroupName(this, db, cur).toUpperCase(Locale.getDefault());
+            if (rbTotal == 0) {
+                tvBanner.setText(getString(R.string.label_recycle_banner_empty, rbTitle));
+                tvBanner.setTextColor(theme.textDim);
+                tvBanner.setOnClickListener(null);
+                tvBanner.setClickable(false);
+            } else {
+                String totalStr = getResources().getQuantityString(R.plurals.items_count, rbTotal, rbTotal);
+                String entriesStr = getResources().getQuantityString(R.plurals.entries_count, rbEntries, rbEntries);
+                String groupsStr = getResources().getQuantityString(R.plurals.groups_count, rbGroups, rbGroups);
+                tvBanner.setText(getString(R.string.label_recycle_banner_stats,
+                        rbTitle, totalStr, entriesStr, groupsStr));
+                tvBanner.setTextColor(theme.warn);
+                tvBanner.setClickable(true);
+                tvBanner.setOnClickListener(v -> {
+                    if (!VaultSession.readOnly) confirmEmptyRecycleBin();
+                });
+            }
             tvBanner.setVisibility(View.VISIBLE);
-            tvBanner.setOnClickListener(v -> confirmEmptyRecycleBin());
         } else {
             tvBanner.setVisibility(View.GONE);
         }
@@ -971,63 +997,95 @@ public final class VaultActivity extends Activity {
     /**
      * Clean opposite-side ⋮ menu: Merge data & Reload data at top, subtle divider, then inspection & Recycle Bin action.
      */
+    private void dismissOverflowPopup() {
+        if (overflowPopup != null) {
+            try { overflowPopup.dismiss(); } catch (Throwable ignored) {}
+            overflowPopup = null;
+        }
+    }
+
+    /**
+     * Compact PopupWindow anchored right beneath the ⋮ button (never eats the whole screen!).
+     */
     private void showOverflowMenu() {
         final KdbxDatabase db = VaultSession.database;
         final XmlNode cur = currentGroup();
-        if (db == null) return;
+        if (db == null || overflowBtn == null || !overflowBtn.isAttachedToWindow()) return;
+        dismissOverflowPopup();
         final boolean inRecycle = cur != null && db.isInRecycleBin(cur);
+        final boolean rbHasItems = inRecycle && (KdbxDatabase.countEntriesRec(cur) + KdbxDatabase.countSubgroupsRec(cur)) > 0;
 
-        LinearLayout list = UiKit.vbox(this);
-        list.setPadding(UiKit.dp(this, 10), UiKit.dp(this, 6), UiKit.dp(this, 10), UiKit.dp(this, 10));
-        final ThemedDialog[] hold = new ThemedDialog[1];
+        LinearLayout card = UiKit.vbox(this);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(theme.surface);
+        bg.setCornerRadius(UiKit.dp(this, 16));
+        bg.setStroke(Math.max(1, UiKit.dp(this, 1)), theme.border);
+        card.setBackground(bg);
+        card.setElevation(UiKit.dp(this, 10));
+        card.setPadding(UiKit.dp(this, 8), UiKit.dp(this, 8), UiKit.dp(this, 8), UiKit.dp(this, 8));
 
-        list.addView(menuRow(VectorIconView.ICON_MERGE, getString(R.string.menu_merge_data), theme.accent, () -> {
-            if (hold[0] != null) hold[0].dismiss();
+        card.addView(menuRow(VectorIconView.ICON_MERGE, getString(R.string.menu_merge_data), theme.accent, () -> {
+            dismissOverflowPopup();
             launchMergePicker();
         }));
-        list.addView(menuRow(VectorIconView.ICON_REFRESH, getString(R.string.menu_reload_data), theme.secondary, () -> {
-            if (hold[0] != null) hold[0].dismiss();
+        card.addView(menuRow(VectorIconView.ICON_REFRESH, getString(R.string.menu_reload_data), theme.secondary, () -> {
+            dismissOverflowPopup();
             reloadNow();
         }));
 
         View sep = UiKit.divider(this, theme);
-        LinearLayout.LayoutParams sp = UiKit.matchWrap(UiKit.dp(this, 6), UiKit.dp(this, 6));
-        list.addView(sep, sp);
+        LinearLayout.LayoutParams sp = UiKit.matchWrap(UiKit.dp(this, 5), UiKit.dp(this, 5));
+        card.addView(sep, sp);
 
-        list.addView(menuRow(VectorIconView.ICON_FOLDER, getString(R.string.menu_category_info), theme.text, () -> {
-            if (hold[0] != null) hold[0].dismiss();
+        card.addView(menuRow(VectorIconView.ICON_FOLDER, getString(R.string.menu_category_info), theme.text, () -> {
+            dismissOverflowPopup();
             if (cur != null) showGroupInfo(cur);
         }));
-        list.addView(menuRow(VectorIconView.ICON_INFO, getString(R.string.menu_db_info), theme.text, () -> {
-            if (hold[0] != null) hold[0].dismiss();
+        card.addView(menuRow(VectorIconView.ICON_INFO, getString(R.string.menu_db_info), theme.text, () -> {
+            dismissOverflowPopup();
             showDbInfo();
         }));
-        if (inRecycle && !VaultSession.readOnly) {
-            list.addView(menuRow(VectorIconView.ICON_TRASH, getString(R.string.menu_empty_recycle), theme.danger, () -> {
-                if (hold[0] != null) hold[0].dismiss();
+        if (rbHasItems && !VaultSession.readOnly) {
+            View sep2 = UiKit.divider(this, theme);
+            card.addView(sep2, UiKit.matchWrap(UiKit.dp(this, 5), UiKit.dp(this, 5)));
+            card.addView(menuRow(VectorIconView.ICON_TRASH, getString(R.string.menu_empty_recycle), theme.danger, () -> {
+                dismissOverflowPopup();
                 confirmEmptyRecycleBin();
             }));
         }
 
-        hold[0] = UiKit.safeShow(this, UiKit.dialog(this, theme)
-                .setView(list)
-                .setNegativeButton(R.string.btn_cancel, null));
+        int popW = Math.min(UiKit.dp(this, 248), Math.round(getResources().getDisplayMetrics().widthPixels * 0.72f));
+        final PopupWindow pw = new PopupWindow(card, popW, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        pw.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        pw.setOutsideTouchable(true);
+        pw.setElevation(UiKit.dp(this, 10));
+        pw.setOnDismissListener(() -> { if (overflowPopup == pw) overflowPopup = null; });
+        overflowPopup = pw;
+
+        card.setAlpha(0f);
+        card.setScaleX(0.92f);
+        card.setScaleY(0.92f);
+        card.setPivotX(popW);
+        card.setPivotY(0f);
+        int xOff = overflowBtn.getWidth() - popW;
+        pw.showAsDropDown(overflowBtn, xOff, UiKit.dp(this, 6));
+        card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(140L).start();
     }
 
     private View menuRow(int icon, String label, int tint, final Runnable action) {
         LinearLayout row = UiKit.hbox(this);
-        row.setMinimumHeight(UiKit.dp(this, 48));
-        row.setPadding(UiKit.dp(this, 14), UiKit.dp(this, 10), UiKit.dp(this, 14), UiKit.dp(this, 10));
+        row.setMinimumHeight(UiKit.dp(this, 44));
+        row.setPadding(UiKit.dp(this, 12), UiKit.dp(this, 9), UiKit.dp(this, 12), UiKit.dp(this, 9));
         GradientDrawable mask = new GradientDrawable();
         mask.setColor(Color.WHITE);
         mask.setCornerRadius(UiKit.dp(this, 12));
         row.setBackground(new RippleDrawable(
                 ColorStateList.valueOf(VaultTheme.withAlpha(tint, 40)), null, mask));
         VectorIconView iv = new VectorIconView(this, icon, tint);
-        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(UiKit.dp(this, 20), UiKit.dp(this, 20));
-        ip.rightMargin = UiKit.dp(this, 14);
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(UiKit.dp(this, 19), UiKit.dp(this, 19));
+        ip.rightMargin = UiKit.dp(this, 12);
         row.addView(iv, ip);
-        row.addView(UiKit.text(this, label, 14.5f, tint == theme.danger ? theme.danger : theme.text, false));
+        row.addView(UiKit.text(this, label, 14f, tint == theme.danger ? theme.danger : theme.text, false));
         row.setOnClickListener(v -> action.run());
         return row;
     }

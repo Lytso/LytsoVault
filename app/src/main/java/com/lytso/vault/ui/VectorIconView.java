@@ -29,8 +29,25 @@ public final class VectorIconView extends View {
     public static final int ICON_DICE = 14;
     public static final int ICON_EDIT = 15;
     public static final int ICON_CHECK = 16;
+    public static final int ICON_SEARCH = 17;
+    public static final int ICON_SORT = 18;
+    public static final int ICON_FILTER = 19;
+    public static final int ICON_OTP = 20;
+    public static final int ICON_ATTACH = 21;
+    public static final int ICON_STAR = 22;
+    public static final int ICON_INFO = 23;
+    public static final int ICON_MORE = 24;
+    public static final int ICON_HISTORY = 25;
+    public static final int ICON_PALETTE = 26;
+    public static final int ICON_FINGERPRINT = 27;
+    public static final int ICON_KEYBOARD = 28;
+    public static final int ICON_REFRESH = 29;
+    public static final int ICON_CLOSE = 30;
+    public static final int ICON_EYE_OFF = 31;
+    public static final int ICON_MERGE = 32;
+    public static final int ICON_SAVE = 33;
 
-    private final int icon;
+    private int icon;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final RectF rect = new RectF();
@@ -42,6 +59,11 @@ public final class VectorIconView extends View {
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
         paint.setColor(color);
+    }
+
+    public void setIcon(int icon) {
+        this.icon = icon;
+        invalidate();
     }
 
     public void setIconColor(int color) {
@@ -115,9 +137,20 @@ public final class VectorIconView extends View {
                 c.drawPath(path, paint);
                 c.drawCircle(ox + 12 * u, oy + 12 * u, 3 * u, paint);
                 break;
+            case ICON_EYE_OFF:
+                path.moveTo(ox + 2 * u, oy + 12 * u);
+                path.quadTo(ox + 12 * u, oy + 4 * u, ox + 22 * u, oy + 12 * u);
+                path.quadTo(ox + 12 * u, oy + 20 * u, ox + 2 * u, oy + 12 * u);
+                c.drawPath(path, paint);
+                c.drawLine(ox + 4 * u, oy + 20 * u, ox + 20 * u, oy + 4 * u, paint);
+                break;
             case ICON_PLUS:
                 c.drawLine(ox + 12 * u, oy + 5 * u, ox + 12 * u, oy + 19 * u, paint);
                 c.drawLine(ox + 5 * u, oy + 12 * u, ox + 19 * u, oy + 12 * u, paint);
+                break;
+            case ICON_CLOSE:
+                c.drawLine(ox + 6 * u, oy + 6 * u, ox + 18 * u, oy + 18 * u, paint);
+                c.drawLine(ox + 18 * u, oy + 6 * u, ox + 6 * u, oy + 18 * u, paint);
                 break;
             case ICON_BACK:
                 path.moveTo(ox + 14.5f * u, oy + 5.5f * u);
@@ -164,6 +197,7 @@ public final class VectorIconView extends View {
                 c.drawPath(path, paint);
                 break;
             case ICON_SYNC:
+            case ICON_REFRESH:
                 rect.set(ox + 5 * u, oy + 5 * u, ox + 19 * u, oy + 19 * u);
                 c.drawArc(rect, -60, 140, false, paint);
                 c.drawArc(rect, 120, 140, false, paint);
@@ -194,6 +228,107 @@ public final class VectorIconView extends View {
                 path.lineTo(ox + 10 * u, oy + 17.5f * u);
                 path.lineTo(ox + 19 * u, oy + 7 * u);
                 c.drawPath(path, paint);
+                break;
+            case ICON_SEARCH:
+                c.drawCircle(ox + 10.5f * u, oy + 10.5f * u, 6 * u, paint);
+                c.drawLine(ox + 15 * u, oy + 15 * u, ox + 20 * u, oy + 20 * u, paint);
+                break;
+            case ICON_SORT:
+                c.drawLine(ox + 4 * u, oy + 7 * u, ox + 20 * u, oy + 7 * u, paint);
+                c.drawLine(ox + 4 * u, oy + 12 * u, ox + 15 * u, oy + 12 * u, paint);
+                c.drawLine(ox + 4 * u, oy + 17 * u, ox + 10 * u, oy + 17 * u, paint);
+                break;
+            case ICON_FILTER:
+                path.moveTo(ox + 3 * u, oy + 5 * u);
+                path.lineTo(ox + 21 * u, oy + 5 * u);
+                path.lineTo(ox + 14 * u, oy + 13 * u);
+                path.lineTo(ox + 14 * u, oy + 19 * u);
+                path.lineTo(ox + 10 * u, oy + 21 * u);
+                path.lineTo(ox + 10 * u, oy + 13 * u);
+                path.close();
+                c.drawPath(path, paint);
+                break;
+            case ICON_OTP:
+            case ICON_HISTORY:
+                c.drawCircle(ox + 12 * u, oy + 12 * u, 8.5f * u, paint);
+                c.drawLine(ox + 12 * u, oy + 7 * u, ox + 12 * u, oy + 12 * u, paint);
+                c.drawLine(ox + 12 * u, oy + 12 * u, ox + 16 * u, oy + 14 * u, paint);
+                break;
+            case ICON_ATTACH:
+                path.moveTo(ox + 16.5f * u, oy + 6.5f * u);
+                path.lineTo(ox + 8.5f * u, oy + 14.5f * u);
+                rect.set(ox + 6 * u, oy + 12 * u, ox + 12 * u, oy + 18 * u);
+                path.arcTo(rect, 45, 180, false);
+                path.lineTo(ox + 15.5f * u, oy + 5.5f * u);
+                rect.set(ox + 12 * u, oy + 2.5f * u, ox + 19 * u, oy + 9.5f * u);
+                path.arcTo(rect, -135, 180, false);
+                path.lineTo(ox + 10 * u, oy + 18.5f * u);
+                c.drawPath(path, paint);
+                break;
+            case ICON_STAR:
+                for (int i = 0; i < 10; i++) {
+                    double r = (i % 2 == 0) ? 8.5 : 3.8;
+                    double a = Math.toRadians(i * 36 - 90);
+                    float px = ox + (float) (12 + Math.cos(a) * r) * u;
+                    float py = oy + (float) (12 + Math.sin(a) * r) * u;
+                    if (i == 0) path.moveTo(px, py); else path.lineTo(px, py);
+                }
+                path.close();
+                c.drawPath(path, paint);
+                break;
+            case ICON_INFO:
+                c.drawCircle(ox + 12 * u, oy + 12 * u, 8.5f * u, paint);
+                c.drawLine(ox + 12 * u, oy + 11 * u, ox + 12 * u, oy + 17 * u, paint);
+                paint.setStyle(Paint.Style.FILL);
+                c.drawCircle(ox + 12 * u, oy + 7.5f * u, 1.1f * u, paint);
+                break;
+            case ICON_MORE:
+                paint.setStyle(Paint.Style.FILL);
+                c.drawCircle(ox + 12 * u, oy + 5.5f * u, 1.7f * u, paint);
+                c.drawCircle(ox + 12 * u, oy + 12 * u, 1.7f * u, paint);
+                c.drawCircle(ox + 12 * u, oy + 18.5f * u, 1.7f * u, paint);
+                break;
+            case ICON_PALETTE:
+                c.drawCircle(ox + 12 * u, oy + 12 * u, 8.5f * u, paint);
+                paint.setStyle(Paint.Style.FILL);
+                c.drawCircle(ox + 9 * u, oy + 9 * u, 1.4f * u, paint);
+                c.drawCircle(ox + 14.5f * u, oy + 8.5f * u, 1.4f * u, paint);
+                c.drawCircle(ox + 8.5f * u, oy + 14 * u, 1.4f * u, paint);
+                c.drawCircle(ox + 15 * u, oy + 14.5f * u, 1.8f * u, paint);
+                break;
+            case ICON_FINGERPRINT:
+                rect.set(ox + 6 * u, oy + 5 * u, ox + 18 * u, oy + 19 * u);
+                c.drawArc(rect, 200, 140, false, paint);
+                rect.set(ox + 8.5f * u, oy + 8 * u, ox + 15.5f * u, oy + 19 * u);
+                c.drawArc(rect, 190, 160, false, paint);
+                c.drawLine(ox + 12 * u, oy + 11 * u, ox + 12 * u, oy + 19 * u, paint);
+                break;
+            case ICON_KEYBOARD:
+                rect.set(ox + 2.5f * u, oy + 6 * u, ox + 21.5f * u, oy + 18 * u);
+                c.drawRoundRect(rect, 2 * u, 2 * u, paint);
+                c.drawLine(ox + 7 * u, oy + 14.5f * u, ox + 17 * u, oy + 14.5f * u, paint);
+                paint.setStyle(Paint.Style.FILL);
+                c.drawCircle(ox + 7 * u, oy + 10 * u, 1.0f * u, paint);
+                c.drawCircle(ox + 12 * u, oy + 10 * u, 1.0f * u, paint);
+                c.drawCircle(ox + 17 * u, oy + 10 * u, 1.0f * u, paint);
+                break;
+            case ICON_SAVE:
+                path.moveTo(ox + 5 * u, oy + 4 * u);
+                path.lineTo(ox + 16 * u, oy + 4 * u);
+                path.lineTo(ox + 20 * u, oy + 8 * u);
+                path.lineTo(ox + 20 * u, oy + 20 * u);
+                path.lineTo(ox + 5 * u, oy + 20 * u);
+                path.close();
+                c.drawPath(path, paint);
+                rect.set(ox + 8 * u, oy + 13 * u, ox + 17 * u, oy + 20 * u);
+                c.drawRect(rect, paint);
+                break;
+            case ICON_MERGE:
+                c.drawCircle(ox + 7 * u, oy + 6 * u, 2.2f * u, paint);
+                c.drawCircle(ox + 17 * u, oy + 6 * u, 2.2f * u, paint);
+                c.drawCircle(ox + 12 * u, oy + 18 * u, 2.2f * u, paint);
+                c.drawLine(ox + 7 * u, oy + 8.2f * u, ox + 12 * u, oy + 15.8f * u, paint);
+                c.drawLine(ox + 17 * u, oy + 8.2f * u, ox + 12 * u, oy + 15.8f * u, paint);
                 break;
             default:
                 break;

@@ -67,7 +67,7 @@
     <string name="label_wrong_password">Senha ou arquivo-chave incorreto, ou arquivo danificado.</string>
     <string name="label_saved">Salvo atomicamente</string>
     <string name="label_save_failed">Erro ao salvar: %1$s</string>
-    <string name="label_copied">%1$s copiado (limpa em %2$ds)</string>
+    <string name="label_copied">%1$s copiado</string>
     <string name="label_clipboard_cleared">Área de transferência limpa</string>
     <string name="label_delete_entry_confirm">Mover \"%1$s\" para a Lixeira ou apagar definitivamente?</string>
     <string name="label_delete_group_confirm">Apagar o grupo \"%1$s\" e seu conteúdo?</string>
@@ -192,4 +192,323 @@
     <string name="cs_notif_missing_b">Auto-sync pausado para %1$s (404). Cofre local intacto.</string>
     <string name="cs_notif_conflict_t">LytsoVault: Cópia de conflito salva</string>
     <string name="cs_notif_conflict_b">Salvo %1$s após conflito. Abra Configurações → Nuvem.</string>
+
+    <string name="hero_title">Cofre KDBX Criptografado</string>
+    <string name="hero_subtitle">AES-256 • ChaCha20 • Twofish • Argon2id</string>
+    <string name="nav_cloud_sync">Nuvem</string>
+    <string name="label_tools">FERRAMENTAS</string>
+    <string name="label_recent_vaults">COFRES RECENTES</string>
+    <string name="label_file_missing">Arquivo ausente ou sem permissão</string>
+    <string name="btn_pin_default">Fixar como padrão</string>
+    <string name="btn_unpin_default">Desafixar padrão</string>
+    <string name="btn_rename">Renomear</string>
+    <string name="btn_remove_recent">Remover dos recentes</string>
+    <string name="btn_create">Criar</string>
+    <string name="btn_clear">Limpar</string>
+    <string name="btn_apply">Aplicar</string>
+    <string name="btn_use">Usar</string>
+    <string name="btn_regenerate">Regerar</string>
+    <string name="btn_discard">Descartar</string>
+    <string name="btn_pick_date">Escolher data</string>
+    <string name="btn_pick_color">Escolher cor</string>
+    <string name="btn_import_icon">Importar ícone</string>
+    <string name="btn_add_attachment">Adicionar anexo</string>
+    <string name="btn_view_image">Ver imagem</string>
+    <string name="btn_export">Exportar</string>
+    <string name="btn_duplicate">Duplicar</string>
+    <string name="btn_move">Mover para grupo</string>
+    <string name="btn_copy_to_group">Copiar para grupo</string>
+    <string name="btn_copy_user">Copiar usuário</string>
+    <string name="btn_copy_pass">Copiar senha</string>
+    <string name="btn_send_magikeyboard">Enviar ao Magikeyboard</string>
+    <string name="btn_save_as_template">Salvar como modelo</string>
+    <string name="btn_add_from_template">Nova a partir de modelo</string>
+    <string name="btn_edit_group">Editar grupo</string>
+    <string name="btn_delete_forever">Apagar permanentemente</string>
+    <string name="btn_clear_history">Limpar histórico</string>
+    <string name="btn_kdf_benchmark">Benchmark KDF (~1s)</string>
+    <string name="btn_change_master_key">Alterar chave mestra</string>
+    <string name="btn_pick_new_keyfile">Escolher novo arquivo-chave</string>
+
+    <string name="hint_confirm_password">Confirmar senha</string>
+    <string name="hint_current_password">Senha atual</string>
+    <string name="hint_new_password">Nova senha</string>
+
+    <string name="label_info">Info</string>
+    <string name="label_color">Cor</string>
+    <string name="label_color_enable">Ativar cor personalizada</string>
+    <string name="label_expires">Expira</string>
+    <string name="label_expired_badge">EXPIRADO</string>
+    <string name="label_searchable">Pesquisável</string>
+    <string name="label_autotype">Preenchimento automático</string>
+    <string name="label_autotype_seq">Sequência Auto-Type</string>
+    <string name="label_attachments">ANEXOS</string>
+    <string name="label_passkey_present">Metadados Passkey preservados (KPEX_PASSKEY_*)</string>
+    <string name="label_open_readonly">Abrir em modo somente leitura</string>
+    <string name="label_readonly_warn">Cofre somente leitura — não é possível salvar</string>
+    <string name="label_unlocking">Desbloqueando cofre…</string>
+    <string name="label_creating_vault">Criando cofre…</string>
+    <string name="label_saving">Salvando cofre…</string>
+    <string name="label_reloading">Recarregando cofre…</string>
+    <string name="label_reloaded">Cofre recarregado</string>
+    <string name="label_merging">Mesclando bancos…</string>
+    <string name="label_merged_ok">Bancos mesclados</string>
+    <string name="label_stage_reading">Lendo arquivo criptografado…</string>
+    <string name="label_stage_sync">Verificando revisão na nuvem…</string>
+    <string name="label_stage_decrypting">Derivando chave e descriptografando…</string>
+    <string name="label_pw_mismatch">As senhas não conferem</string>
+    <string name="label_pw_empty_blocked">Senha vazia bloqueada (ative em Config. do App)</string>
+    <string name="label_copy_disabled">Cópia de campos protegidos desativada</string>
+    <string name="label_tap_copy">Toque em uma ação para copiar</string>
+    <string name="label_sent_magikeyboard">Enviado ao Magikeyboard</string>
+    <string name="label_saved_template">Salvo no grupo de Modelos</string>
+    <string name="label_no_templates">Nenhum modelo ainda (Entrada → Salvar como modelo)</string>
+    <string name="label_no_tags">Nenhuma tag neste cofre ainda</string>
+    <string name="label_no_custom_icons">Nenhum ícone personalizado ainda</string>
+    <string name="label_icon_imported">Ícone personalizado importado</string>
+    <string name="label_delete_custom_icon_confirm">Remover este ícone personalizado do cofre?</string>
+    <string name="label_empty_recycle_confirm">Esvaziar a Lixeira definitivamente?</string>
+    <string name="label_recycle_bin_banner">LIXEIRA • Toque para esvaziar</string>
+    <string name="label_discard_confirm">Descartar alterações não salvas?</string>
+    <string name="label_unlock_db_first">Abra um banco de dados primeiro</string>
+    <string name="label_db_name">Nome do banco</string>
+    <string name="label_kdbx_format">Formato KDBX</string>
+    <string name="label_cipher">Algoritmo de criptografia</string>
+    <string name="label_kdf">Derivação de chave (KDF)</string>
+    <string name="label_kdf_rounds">Iterações / Rodadas</string>
+    <string name="label_kdf_memory_mb">Memória (MiB)</string>
+    <string name="label_kdf_parallelism">Paralelismo (threads)</string>
+
+    <string name="label_uv_title">Verificar identidade</string>
+    <string name="label_uv_subtitle">Confirme digital, PIN ou padrão</string>
+    <string name="label_uv_reveal_pw">Autentique-se para revelar o segredo</string>
+    <string name="label_uv_copy_pw">Autentique-se para copiar o segredo</string>
+    <string name="label_uv_edit">Autentique-se para editar a entrada</string>
+    <string name="label_uv_wrong_password">Senha mestra incorreta</string>
+
+    <string name="title_icon_picker">Escolher Ícone</string>
+    <string name="title_set_otp">Configurar OTP (2FA)</string>
+    <string name="title_sort">Ordenar entradas</string>
+    <string name="title_search_filters">Filtros de busca</string>
+    <string name="title_pick_group">Escolher grupo destino</string>
+    <string name="title_generator">Gerador</string>
+
+    <string name="tab_std_icons">Padrão (69)</string>
+    <string name="tab_custom_icons">Personalizados</string>
+    <string name="tab_password">Senha</string>
+    <string name="tab_passphrase">Frase-senha</string>
+
+    <string name="otp_type">Modo do token</string>
+    <string name="otp_token_type">Formato</string>
+    <string name="otp_secret_encoding">Codificação do segredo</string>
+    <string name="otp_secret">Segredo ou URI otpauth://</string>
+    <string name="otp_algorithm">Algoritmo HMAC</string>
+    <string name="otp_digits">Dígitos</string>
+    <string name="otp_period">Período (s)</string>
+    <string name="otp_counter">Contador HOTP</string>
+    <string name="otp_official_fields">Salvar nos campos oficiais TimeOtp/HmacOtp</string>
+    <string name="otp_invalid_secret">Informe um segredo OTP ou URI otpauth:// válido</string>
+    <string name="otp_not_configured">Não configurado</string>
+
+    <string name="sort_db_order">Ordem do banco</string>
+    <string name="sort_title">Título</string>
+    <string name="sort_username">Usuário</string>
+    <string name="sort_creation">Data de criação</string>
+    <string name="sort_modified">Última modificação</string>
+    <string name="sort_access">Último acesso</string>
+    <string name="sort_expiry">Data de expiração</string>
+    <string name="sort_ascending">Crescente</string>
+    <string name="sort_groups_before">Grupos antes das entradas</string>
+    <string name="sort_recycle_bottom">Lixeira por último</string>
+
+    <string name="srch_case">Diferenciar maiúsculas</string>
+    <string name="srch_regex">Expressão regular (regex)</string>
+    <string name="srch_uuids">UUIDs</string>
+    <string name="srch_expired">Incluir expiradas</string>
+    <string name="srch_current_group">Somente grupo atual</string>
+    <string name="srch_searchable">Respeitar flag pesquisável do grupo</string>
+    <string name="srch_recycle_bin">Incluir Lixeira</string>
+    <string name="srch_templates">Incluir Modelos</string>
+
+    <string name="gen_minus">Hífen (-)</string>
+    <string name="gen_underline">Sublinhado (_)</string>
+    <string name="gen_space">Espaço</string>
+    <string name="gen_specials">Símbolos especiais (!@#$…)</string>
+    <string name="gen_brackets">Colchetes (()[]{}&lt;&gt;)</string>
+    <string name="gen_extended">ASCII estendido</string>
+    <string name="gen_at_least_one">Ao menos um de cada grupo</string>
+    <string name="gen_exclude_ambiguous">Excluir ambíguos (0Oo1lI|)</string>
+    <string name="gen_consider">Caracteres extras a incluir</string>
+    <string name="gen_ignore">Caracteres a excluir</string>
+    <string name="gen_word_count">Palavras: %1$d</string>
+    <string name="gen_separator">Separador</string>
+    <string name="gen_word_case">Capitalização</string>
+
+    <string name="menu_tags">Filtrar por tag</string>
+    <string name="menu_reload">Recarregar cofre</string>
+    <string name="menu_merge">Mesclar outro .kdbx</string>
+    <string name="menu_db_info">Informações do banco</string>
+    <string name="menu_templates">Modelos</string>
+    <string name="menu_empty_recycle">Esvaziar Lixeira</string>
+
+    <string name="kb_service_name">LytsoVault Magikeyboard</string>
+    <string name="kb_empty">Nenhuma entrada selecionada</string>
+    <string name="kb_pick_hint">Abra o LytsoVault e toque em Magikeyboard em qualquer entrada.</string>
+
+    <string name="dur_never">Nunca / Sempre</string>
+    <string name="cat_application">APLICATIVO</string>
+    <string name="cat_database">BANCO DE DADOS</string>
+    <string name="cat_other">OUTROS</string>
+    <string name="cat_general">GERAL</string>
+    <string name="cat_user_verification">VERIFICAÇÃO DE IDENTIDADE</string>
+    <string name="cat_lock">BLOQUEIO</string>
+    <string name="cat_history">HISTÓRICO DE BANCOS</string>
+    <string name="cat_properties">BACKUP DAS CONFIGURAÇÕES</string>
+    <string name="cat_credential_provider">PROVEDORES DE CREDENCIAIS</string>
+    <string name="cat_filter">FILTROS E BLOQUEIOS</string>
+    <string name="cat_clipboard">ÁREA DE TRANSFERÊNCIA</string>
+    <string name="cat_theme">TEMA</string>
+    <string name="cat_data">DADOS E ARMAZENAMENTO</string>
+    <string name="cat_recycle_bin">LIXEIRA</string>
+    <string name="cat_templates">MODELOS</string>
+    <string name="cat_entry_history">HISTÓRICO DE ENTRADAS</string>
+
+    <string name="set_cloud_sync_sub">S3/R2, WebDAV, Google Drive • 5 travas</string>
+    <string name="set_app">Configurações do App</string>
+    <string name="set_app_sub">Bloqueio, verificação, idioma, backup</string>
+    <string name="set_form_filling">Preenchimento Automático</string>
+    <string name="set_form_filling_sub">Autofill, Magikeyboard, Passkeys, Cópia</string>
+    <string name="set_autofill">Autofill</string>
+    <string name="set_autofill_sub">Sugestões do sistema e salvar logins</string>
+    <string name="set_magikeyboard">Magikeyboard</string>
+    <string name="set_magikeyboard_sub">Teclado embutido para credenciais</string>
+    <string name="set_passkeys">Passkeys</string>
+    <string name="set_passkeys_sub">Metadados KPEX_PASSKEY e API 34+</string>
+    <string name="set_device_unlock">Desbloqueio do Aparelho</string>
+    <string name="set_device_unlock_sub">Biometria, PIN/padrão e chaves Keystore</string>
+    <string name="set_database">Configurações do Banco</string>
+    <string name="set_db_security">Segurança do Banco</string>
+    <string name="set_master_key">Chave Mestra</string>
+    <string name="set_master_key_sub">Alterar senha ou arquivo-chave</string>
+
+    <string name="pref_allow_no_pw">Permitir senha mestra vazia</string>
+    <string name="pref_del_entered_pw">Limpar senha digitada após tentativa</string>
+    <string name="pref_auto_save">Salvar automaticamente ao editar</string>
+    <string name="pref_action_msgs">Mostrar mensagens de ação</string>
+    <string name="pref_auto_focus_search">Focar busca automaticamente</string>
+    <string name="pref_keep_screen_on">Manter tela ligada</string>
+    <string name="pref_flag_secure">Bloquear capturas de tela (FLAG_SECURE)</string>
+    <string name="pref_flag_secure_sub">Protege segredos de prints e recentes</string>
+    <string name="pref_readonly_default">Abrir somente leitura por padrão</string>
+    <string name="pref_language">Idioma</string>
+    <string name="pref_uv_enabled">Exigir digital / PIN para revelar segredos</string>
+    <string name="pref_uv_enabled_sub">Pede autenticação no olhinho, cópia e edição</string>
+    <string name="pref_uv_grace">Janela de graça da verificação</string>
+    <string name="pref_lock_timeout">Tempo para bloqueio automático</string>
+    <string name="pref_lock_screen_off">Bloquear ao apagar a tela</string>
+    <string name="pref_lock_back_root">Bloquear ao voltar na raiz</string>
+    <string name="pref_show_lock_btn">Mostrar botão bloquear na barra</string>
+    <string name="pref_remember_db">Lembrar locais de bancos</string>
+    <string name="pref_remember_kf">Lembrar arquivos-chave</string>
+    <string name="pref_remember_hw">Lembrar chave de hardware</string>
+    <string name="pref_show_recents">Mostrar arquivos recentes</string>
+    <string name="pref_hide_broken">Ocultar arquivos ausentes</string>
+    <string name="pref_export_props">Exportar configurações (JSON)</string>
+    <string name="pref_import_props">Importar configurações (JSON)</string>
+    <string name="pref_imported_count">%1$d configurações importadas</string>
+
+    <string name="pref_blocklist_apps">Apps bloqueados (package ID)</string>
+    <string name="pref_blocklist_domains">Domínios bloqueados</string>
+    <string name="pref_subdomain_search">Buscar subdomínios no Autofill</string>
+    <string name="pref_clip_otp_notif">Notificação OTP/entrada ao copiar</string>
+    <string name="pref_clip_timeout">Limpeza da área de transferência</string>
+    <string name="pref_allow_copy_pw">Permitir copiar senhas</string>
+
+    <string name="pref_open_autofill_sys">Definir LytsoVault como Autofill do sistema</string>
+    <string name="pref_af_suggestions">Sugestões de Autofill</string>
+    <string name="pref_af_inline">Sugestões inline no teclado</string>
+    <string name="pref_af_close_db">Fechar cofre após preenchimento</string>
+    <string name="pref_af_manual">Seleção manual de entrada</string>
+    <string name="pref_af_save_search">Salvar informações de busca</string>
+    <string name="pref_af_ask_save">Perguntar para salvar novos logins</string>
+    <string name="pref_af_share_kb">Compartilhar entrada com Magikeyboard</string>
+
+    <string name="pref_kb_enable_sys">Ativar Magikeyboard nas config. do sistema</string>
+    <string name="pref_kb_picker">Trocar teclado</string>
+    <string name="pref_kb_notif">Notificação de entrada do Magikeyboard</string>
+    <string name="pref_kb_clear_close">Limpar entrada ao fechar/expirar</string>
+    <string name="pref_kb_timeout">Tempo limite do Magikeyboard</string>
+    <string name="pref_kb_save_search">Salvar informações de busca</string>
+    <string name="pref_kb_auto_go">Enviar Enter após senha</string>
+    <string name="pref_kb_vibrate">Vibrar ao tocar</string>
+    <string name="pref_kb_sound">Som ao tocar</string>
+    <string name="pref_kb_auto_switch">Trocar automaticamente para Magikeyboard</string>
+    <string name="pref_kb_prev_creds">Voltar após credenciais</string>
+    <string name="pref_kb_prev_search">Voltar após busca</string>
+    <string name="pref_kb_prev_fill">Voltar após preencher</string>
+    <string name="pref_kb_prev_lock">Voltar após bloquear</string>
+
+    <string name="pref_pk_note">O LytsoVault preserva e exibe metadados KPEX_PASSKEY_* sem perdas. Registro completo WebAuthn no CredentialProviderService exige Android 14+.</string>
+    <string name="pref_pk_close_db">Fechar cofre após usar passkey</string>
+    <string name="pref_pk_auto_select">Permitir seleção automática</string>
+    <string name="pref_pk_uv_pref">Preferir verificação do usuário</string>
+    <string name="pref_pk_be">Elegibilidade para backup</string>
+    <string name="pref_pk_bs">Estado de backup</string>
+
+    <string name="pref_bio_unlock">Desbloqueio biométrico</string>
+    <string name="pref_dev_cred_unlock">Permitir PIN/padrão no desbloqueio (API 30+)</string>
+    <string name="pref_bio_auto_open">Abrir biometria automaticamente</string>
+    <string name="pref_temp_unlock">Janela temporária de desbloqueio</string>
+    <string name="pref_temp_unlock_timeout">Duração do desbloqueio temporário</string>
+    <string name="pref_bio_delete_all">Apagar todas as chaves biométricas</string>
+    <string name="pref_bio_delete_confirm">Remover todas as chaves biométricas do Keystore?</string>
+    <string name="pref_bio_deleted">Todas as chaves biométricas removidas</string>
+
+    <string name="pref_brightness">Brilho</string>
+    <string name="pref_list_size">Tamanho do texto da lista</string>
+    <string name="pref_show_colors">Mostrar cores das entradas</string>
+    <string name="pref_colorize_pw">Colorir senhas</string>
+    <string name="pref_hide_expired">Ocultar entradas expiradas</string>
+    <string name="pref_hide_templates">Ocultar grupo de modelos</string>
+    <string name="pref_show_user_list">Mostrar usuário na lista</string>
+    <string name="pref_show_group_count">Mostrar contagem de entradas</string>
+    <string name="pref_recursive_count">Contagem recursiva</string>
+    <string name="pref_show_tags">Mostrar tags na lista</string>
+    <string name="pref_show_otp_list">Mostrar OTP ao vivo na lista</string>
+    <string name="pref_show_uuid">Mostrar UUID na lista</string>
+    <string name="pref_mono_fields">Fonte monoespaçada em campos protegidos</string>
+
+    <string name="pref_db_desc">Descrição</string>
+    <string name="pref_db_def_user">Usuário padrão</string>
+    <string name="pref_db_color">Cor do banco</string>
+    <string name="pref_save_as_rename">Renomear / Salvar cópia como…</string>
+    <string name="pref_db_version">Versão do formato</string>
+    <string name="pref_upgrade_kdbx_confirm">Atualizar o banco de KDBX 3.1 para KDBX 4.1? Apps antigos não abrem 4.1.</string>
+    <string name="pref_db_compression">Compressão GZip</string>
+    <string name="pref_db_remove_unlinked">Remover binários órfãos</string>
+    <string name="pref_removed_unlinked">%1$d binário(s) órfão(s) removido(s)</string>
+    <string name="pref_recycle_enable">Ativar Lixeira</string>
+    <string name="pref_recycle_group">Grupo da Lixeira</string>
+    <string name="pref_templates_enable">Ativar grupo de Modelos</string>
+    <string name="pref_templates_group">Grupo de Modelos</string>
+    <string name="pref_history_max_items">Máximo de itens no histórico</string>
+    <string name="pref_history_max_size">Tamanho máximo do histórico</string>
+    <string name="pref_mk_rec">Recomendar troca da chave (dias)</string>
+    <string name="pref_mk_force">Forçar troca da chave (dias)</string>
+    <string name="pref_mk_force_once">Forçar troca na próxima abertura</string>
+
+    <string name="about_body">LytsoVault v2.1.0
+Edição nativa pura do Android SDK com paridade completa ao KeePassDX — zero AndroidX, Material, Kotlin stdlib, OkHttp, Room ou BouncyCastle.
+
+• Motor KDBX 3.1 / 4.0 / 4.1 lossless
+• AES-256-CBC, ChaCha20, Twofish-256
+• Argon2id / Argon2d (C/JNI) e AES-KDF + Benchmark
+• OTP completo: TOTP, HOTP, Steam, TimeOtp/HmacOtp
+• Verificação de identidade (Digital / PIN / Padrão)
+• 69 ícones padrão + personalizados + anexos
+• AutofillService + Magikeyboard IME
+• Cloud Sync (5 travas de segurança)
+
+GPL-3.0-or-later • Assinado por Lytso.
+Núcleo C Argon2 sob GPL-3.0 / CC0.</string>
 </resources>

@@ -48,6 +48,16 @@ public final class XmlNode {
         getOrCreateChild(tag).text = value == null ? "" : value;
     }
 
+    public boolean removeChild(XmlNode target) {
+        return children.remove(target);
+    }
+
+    public void removeChildrenNamed(String tag) {
+        for (int i = children.size() - 1; i >= 0; i--) {
+            if (tag.equals(children.get(i).name)) children.remove(i);
+        }
+    }
+
     public String attr(String key) {
         return attrs.get(key);
     }
@@ -266,10 +276,18 @@ public final class XmlNode {
             if ("quot".equals(ent)) return "\"";
             if ("apos".equals(ent)) return "'";
             if (ent.startsWith("#x") || ent.startsWith("#X")) {
-                return new String(Character.toChars(Integer.parseInt(ent.substring(2), 16)));
+                try {
+                    return new String(Character.toChars(Integer.parseInt(ent.substring(2), 16)));
+                } catch (Throwable ignored) {
+                    return "&" + ent + ";";
+                }
             }
             if (ent.startsWith("#")) {
-                return new String(Character.toChars(Integer.parseInt(ent.substring(1), 10)));
+                try {
+                    return new String(Character.toChars(Integer.parseInt(ent.substring(1), 10)));
+                } catch (Throwable ignored) {
+                    return "&" + ent + ";";
+                }
             }
             return "&" + ent + ";";
         }

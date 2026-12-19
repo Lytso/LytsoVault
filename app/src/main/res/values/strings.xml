@@ -67,7 +67,7 @@
     <string name="label_wrong_password">Wrong password or keyfile, or damaged file.</string>
     <string name="label_saved">Saved atomically</string>
     <string name="label_save_failed">Save failed: %1$s</string>
-    <string name="label_copied">%1$s copied (clears in %2$ds)</string>
+    <string name="label_copied">%1$s copied</string>
     <string name="label_clipboard_cleared">Clipboard cleared</string>
     <string name="label_delete_entry_confirm">Move \"%1$s\" to Recycle Bin or delete permanently?</string>
     <string name="label_delete_group_confirm">Delete group \"%1$s\" and its contents?</string>
@@ -192,4 +192,323 @@
     <string name="cs_notif_missing_b">Auto-sync paused for %1$s (404). Local vault intact.</string>
     <string name="cs_notif_conflict_t">LytsoVault: Conflict copy saved</string>
     <string name="cs_notif_conflict_b">Saved %1$s after conflict. Open Settings → Cloud Sync.</string>
+
+    <string name="hero_title">Encrypted KDBX Vault</string>
+    <string name="hero_subtitle">AES-256 • ChaCha20 • Twofish • Argon2id</string>
+    <string name="nav_cloud_sync">Cloud Sync</string>
+    <string name="label_tools">TOOLS</string>
+    <string name="label_recent_vaults">RECENT VAULTS</string>
+    <string name="label_file_missing">File not found or permission revoked</string>
+    <string name="btn_pin_default">Pin as default</string>
+    <string name="btn_unpin_default">Unpin default</string>
+    <string name="btn_rename">Rename</string>
+    <string name="btn_remove_recent">Remove from recents</string>
+    <string name="btn_create">Create</string>
+    <string name="btn_clear">Clear</string>
+    <string name="btn_apply">Apply</string>
+    <string name="btn_use">Use</string>
+    <string name="btn_regenerate">Regenerate</string>
+    <string name="btn_discard">Discard</string>
+    <string name="btn_pick_date">Pick date</string>
+    <string name="btn_pick_color">Pick color</string>
+    <string name="btn_import_icon">Import custom icon</string>
+    <string name="btn_add_attachment">Add attachment</string>
+    <string name="btn_view_image">View image</string>
+    <string name="btn_export">Export</string>
+    <string name="btn_duplicate">Duplicate</string>
+    <string name="btn_move">Move to group</string>
+    <string name="btn_copy_to_group">Copy to group</string>
+    <string name="btn_copy_user">Copy username</string>
+    <string name="btn_copy_pass">Copy password</string>
+    <string name="btn_send_magikeyboard">Send to Magikeyboard</string>
+    <string name="btn_save_as_template">Save as template</string>
+    <string name="btn_add_from_template">New from template</string>
+    <string name="btn_edit_group">Edit group</string>
+    <string name="btn_delete_forever">Delete permanently</string>
+    <string name="btn_clear_history">Clear history</string>
+    <string name="btn_kdf_benchmark">Benchmark KDF (~1s)</string>
+    <string name="btn_change_master_key">Change master key</string>
+    <string name="btn_pick_new_keyfile">Pick new keyfile (optional)</string>
+
+    <string name="hint_confirm_password">Confirm password</string>
+    <string name="hint_current_password">Current password</string>
+    <string name="hint_new_password">New password</string>
+
+    <string name="label_info">Info</string>
+    <string name="label_color">Color</string>
+    <string name="label_color_enable">Enable custom color</string>
+    <string name="label_expires">Expires</string>
+    <string name="label_expired_badge">EXPIRED</string>
+    <string name="label_searchable">Searchable</string>
+    <string name="label_autotype">Auto-Type</string>
+    <string name="label_autotype_seq">Auto-Type sequence</string>
+    <string name="label_attachments">ATTACHMENTS</string>
+    <string name="label_passkey_present">Passkey metadata stored (KPEX_PASSKEY_*)</string>
+    <string name="label_open_readonly">Open in read-only mode</string>
+    <string name="label_readonly_warn">Vault is read-only — cannot save changes</string>
+    <string name="label_unlocking">Unlocking vault…</string>
+    <string name="label_creating_vault">Creating vault…</string>
+    <string name="label_saving">Saving vault…</string>
+    <string name="label_reloading">Reloading vault…</string>
+    <string name="label_reloaded">Vault reloaded</string>
+    <string name="label_merging">Merging databases…</string>
+    <string name="label_merged_ok">Databases merged</string>
+    <string name="label_stage_reading">Reading encrypted file…</string>
+    <string name="label_stage_sync">Checking cloud revision…</string>
+    <string name="label_stage_decrypting">Deriving key &amp; decrypting…</string>
+    <string name="label_pw_mismatch">Passwords do not match</string>
+    <string name="label_pw_empty_blocked">Empty password blocked (enable in App settings)</string>
+    <string name="label_copy_disabled">Copying protected fields is disabled in settings</string>
+    <string name="label_tap_copy">Tap an action to copy</string>
+    <string name="label_sent_magikeyboard">Sent to Magikeyboard</string>
+    <string name="label_saved_template">Saved to Templates group</string>
+    <string name="label_no_templates">No templates yet (use Entry → Save as template)</string>
+    <string name="label_no_tags">No tags in this vault yet</string>
+    <string name="label_no_custom_icons">No custom icons yet</string>
+    <string name="label_icon_imported">Custom icon imported</string>
+    <string name="label_delete_custom_icon_confirm">Delete this custom icon from the vault?</string>
+    <string name="label_empty_recycle_confirm">Permanently empty Recycle Bin?</string>
+    <string name="label_recycle_bin_banner">RECYCLE BIN • Tap to empty</string>
+    <string name="label_discard_confirm">Discard unsaved changes?</string>
+    <string name="label_unlock_db_first">Unlock a database first</string>
+    <string name="label_db_name">Database name</string>
+    <string name="label_kdbx_format">KDBX format</string>
+    <string name="label_cipher">Encryption cipher</string>
+    <string name="label_kdf">Key derivation (KDF)</string>
+    <string name="label_kdf_rounds">Iterations / Rounds</string>
+    <string name="label_kdf_memory_mb">Memory (MiB)</string>
+    <string name="label_kdf_parallelism">Parallelism (lanes)</string>
+
+    <string name="label_uv_title">Verify identity</string>
+    <string name="label_uv_subtitle">Confirm fingerprint, PIN, or pattern</string>
+    <string name="label_uv_reveal_pw">Authenticate to reveal secret</string>
+    <string name="label_uv_copy_pw">Authenticate to copy secret</string>
+    <string name="label_uv_edit">Authenticate to edit entry</string>
+    <string name="label_uv_wrong_password">Incorrect master password</string>
+
+    <string name="title_icon_picker">Choose Icon</string>
+    <string name="title_set_otp">Setup OTP (2FA)</string>
+    <string name="title_sort">Sort entries</string>
+    <string name="title_search_filters">Search filters</string>
+    <string name="title_pick_group">Pick target group</string>
+    <string name="title_generator">Generator</string>
+
+    <string name="tab_std_icons">Standard (69)</string>
+    <string name="tab_custom_icons">Custom</string>
+    <string name="tab_password">Password</string>
+    <string name="tab_passphrase">Passphrase</string>
+
+    <string name="otp_type">Token mode</string>
+    <string name="otp_token_type">Format</string>
+    <string name="otp_secret_encoding">Secret encoding</string>
+    <string name="otp_secret">Secret or otpauth:// URI</string>
+    <string name="otp_algorithm">HMAC Algorithm</string>
+    <string name="otp_digits">Digits</string>
+    <string name="otp_period">Period (s)</string>
+    <string name="otp_counter">HOTP Counter</string>
+    <string name="otp_official_fields">Save as KeePass2 TimeOtp/HmacOtp fields</string>
+    <string name="otp_invalid_secret">Enter a valid OTP secret or otpauth:// URI</string>
+    <string name="otp_not_configured">Not configured</string>
+
+    <string name="sort_db_order">Database order</string>
+    <string name="sort_title">Title</string>
+    <string name="sort_username">Username</string>
+    <string name="sort_creation">Creation time</string>
+    <string name="sort_modified">Last modified</string>
+    <string name="sort_access">Last access</string>
+    <string name="sort_expiry">Expiration time</string>
+    <string name="sort_ascending">Ascending</string>
+    <string name="sort_groups_before">Groups before entries</string>
+    <string name="sort_recycle_bottom">Recycle Bin at bottom</string>
+
+    <string name="srch_case">Case sensitive</string>
+    <string name="srch_regex">Regular expression (regex)</string>
+    <string name="srch_uuids">UUIDs</string>
+    <string name="srch_expired">Include expired</string>
+    <string name="srch_current_group">Current group only</string>
+    <string name="srch_searchable">Respect group searchable flag</string>
+    <string name="srch_recycle_bin">Include Recycle Bin</string>
+    <string name="srch_templates">Include Templates</string>
+
+    <string name="gen_minus">Minus (-)</string>
+    <string name="gen_underline">Underline (_)</string>
+    <string name="gen_space">Space</string>
+    <string name="gen_specials">Special symbols (!@#$…)</string>
+    <string name="gen_brackets">Brackets (()[]{}&lt;&gt;)</string>
+    <string name="gen_extended">Extended ASCII</string>
+    <string name="gen_at_least_one">At least one from each group</string>
+    <string name="gen_exclude_ambiguous">Exclude ambiguous (0Oo1lI|)</string>
+    <string name="gen_consider">Extra characters to include</string>
+    <string name="gen_ignore">Characters to exclude</string>
+    <string name="gen_word_count">Words: %1$d</string>
+    <string name="gen_separator">Separator</string>
+    <string name="gen_word_case">Word case</string>
+
+    <string name="menu_tags">Filter by tag</string>
+    <string name="menu_reload">Reload vault</string>
+    <string name="menu_merge">Merge another .kdbx</string>
+    <string name="menu_db_info">Database info</string>
+    <string name="menu_templates">Templates</string>
+    <string name="menu_empty_recycle">Empty Recycle Bin</string>
+
+    <string name="kb_service_name">LytsoVault Magikeyboard</string>
+    <string name="kb_empty">No entry selected</string>
+    <string name="kb_pick_hint">Open LytsoVault and tap Magikeyboard on any entry.</string>
+
+    <string name="dur_never">Never / Always</string>
+    <string name="cat_application">APPLICATION</string>
+    <string name="cat_database">DATABASE</string>
+    <string name="cat_other">OTHER</string>
+    <string name="cat_general">GENERAL</string>
+    <string name="cat_user_verification">USER VERIFICATION</string>
+    <string name="cat_lock">LOCK</string>
+    <string name="cat_history">DATABASE HISTORY</string>
+    <string name="cat_properties">APP SETTINGS BACKUP</string>
+    <string name="cat_credential_provider">CREDENTIAL PROVIDERS</string>
+    <string name="cat_filter">FILTER &amp; BLOCKLISTS</string>
+    <string name="cat_clipboard">CLIPBOARD</string>
+    <string name="cat_theme">THEME</string>
+    <string name="cat_data">DATA &amp; STORAGE</string>
+    <string name="cat_recycle_bin">RECYCLE BIN</string>
+    <string name="cat_templates">TEMPLATES</string>
+    <string name="cat_entry_history">ENTRY HISTORY</string>
+
+    <string name="set_cloud_sync_sub">S3/R2, WebDAV, Google Drive • 5 safety locks</string>
+    <string name="set_app">App Settings</string>
+    <string name="set_app_sub">Lock, verification, language, backup</string>
+    <string name="set_form_filling">Form Filling</string>
+    <string name="set_form_filling_sub">Autofill, Magikeyboard, Passkeys, Clipboard</string>
+    <string name="set_autofill">Autofill</string>
+    <string name="set_autofill_sub">System autofill suggestions &amp; save prompt</string>
+    <string name="set_magikeyboard">Magikeyboard</string>
+    <string name="set_magikeyboard_sub">Built-in credential typing keyboard</string>
+    <string name="set_passkeys">Passkeys</string>
+    <string name="set_passkeys_sub">KPEX_PASSKEY metadata &amp; API 34+ preferences</string>
+    <string name="set_device_unlock">Device Unlock</string>
+    <string name="set_device_unlock_sub">Biometrics, PIN/pattern &amp; Keystore keys</string>
+    <string name="set_database">Database Settings</string>
+    <string name="set_db_security">Database Security</string>
+    <string name="set_master_key">Master Key</string>
+    <string name="set_master_key_sub">Change password or keyfile</string>
+
+    <string name="pref_allow_no_pw">Allow empty master password</string>
+    <string name="pref_del_entered_pw">Clear entered password after attempt</string>
+    <string name="pref_auto_save">Auto-save on edit</string>
+    <string name="pref_action_msgs">Show database action messages</string>
+    <string name="pref_auto_focus_search">Auto-focus search field</string>
+    <string name="pref_keep_screen_on">Keep screen on</string>
+    <string name="pref_flag_secure">Block screenshots (FLAG_SECURE)</string>
+    <string name="pref_flag_secure_sub">Protects secrets from screenshots &amp; recents</string>
+    <string name="pref_readonly_default">Open read-only by default</string>
+    <string name="pref_language">Language</string>
+    <string name="pref_uv_enabled">Require fingerprint / PIN to reveal secrets</string>
+    <string name="pref_uv_enabled_sub">Checks identity on eye icon, copy password &amp; edit</string>
+    <string name="pref_uv_grace">Verification grace timeout</string>
+    <string name="pref_lock_timeout">Auto-lock timeout</string>
+    <string name="pref_lock_screen_off">Lock when screen turns off</string>
+    <string name="pref_lock_back_root">Lock on Back at root group</string>
+    <string name="pref_show_lock_btn">Show lock button in toolbar</string>
+    <string name="pref_remember_db">Remember database locations</string>
+    <string name="pref_remember_kf">Remember keyfile locations</string>
+    <string name="pref_remember_hw">Remember hardware key flag</string>
+    <string name="pref_show_recents">Show recent files</string>
+    <string name="pref_hide_broken">Hide broken/missing files</string>
+    <string name="pref_export_props">Export app settings (JSON)</string>
+    <string name="pref_import_props">Import app settings (JSON)</string>
+    <string name="pref_imported_count">Imported %1$d settings</string>
+
+    <string name="pref_blocklist_apps">Blocked app package IDs</string>
+    <string name="pref_blocklist_domains">Blocked web domains</string>
+    <string name="pref_subdomain_search">Match subdomains in Autofill</string>
+    <string name="pref_clip_otp_notif">Post OTP/entry notification on copy</string>
+    <string name="pref_clip_timeout">Clipboard clear delay</string>
+    <string name="pref_allow_copy_pw">Allow copying passwords</string>
+
+    <string name="pref_open_autofill_sys">Choose LytsoVault as system Autofill</string>
+    <string name="pref_af_suggestions">Autofill suggestions</string>
+    <string name="pref_af_inline">Inline keyboard suggestions</string>
+    <string name="pref_af_close_db">Close vault after autofill</string>
+    <string name="pref_af_manual">Manual entry selection</string>
+    <string name="pref_af_save_search">Save search info</string>
+    <string name="pref_af_ask_save">Ask to save new logins</string>
+    <string name="pref_af_share_kb">Share matched entry with Magikeyboard</string>
+
+    <string name="pref_kb_enable_sys">Enable Magikeyboard in system settings</string>
+    <string name="pref_kb_picker">Switch input method</string>
+    <string name="pref_kb_notif">Show Magikeyboard entry notification</string>
+    <string name="pref_kb_clear_close">Clear entry when closing/timeout</string>
+    <string name="pref_kb_timeout">Magikeyboard entry timeout</string>
+    <string name="pref_kb_save_search">Save search info</string>
+    <string name="pref_kb_auto_go">Auto Enter/Go after password</string>
+    <string name="pref_kb_vibrate">Vibrate on key press</string>
+    <string name="pref_kb_sound">Sound on key press</string>
+    <string name="pref_kb_auto_switch">Auto-switch to Magikeyboard</string>
+    <string name="pref_kb_prev_creds">Return after credentials</string>
+    <string name="pref_kb_prev_search">Return after search</string>
+    <string name="pref_kb_prev_fill">Return after fill-in</string>
+    <string name="pref_kb_prev_lock">Return after lock</string>
+
+    <string name="pref_pk_note">LytsoVault preserves &amp; displays KPEX_PASSKEY_* entries losslessly. Full system CredentialProviderService WebAuthn registration requires Android 14+ Credential Manager integration.</string>
+    <string name="pref_pk_close_db">Close vault after passkey use</string>
+    <string name="pref_pk_auto_select">Allow auto-select</string>
+    <string name="pref_pk_uv_pref">Prefer user verification</string>
+    <string name="pref_pk_be">Backup eligible flag</string>
+    <string name="pref_pk_bs">Backup state flag</string>
+
+    <string name="pref_bio_unlock">Biometric unlock</string>
+    <string name="pref_dev_cred_unlock">Allow PIN/pattern for unlock (API 30+)</string>
+    <string name="pref_bio_auto_open">Auto-open prompt on Unlock screen</string>
+    <string name="pref_temp_unlock">Temporary device unlock window</string>
+    <string name="pref_temp_unlock_timeout">Temporary unlock timeout</string>
+    <string name="pref_bio_delete_all">Delete all stored biometric keys</string>
+    <string name="pref_bio_delete_confirm">Remove all Keystore biometric keys?</string>
+    <string name="pref_bio_deleted">All biometric keys wiped</string>
+
+    <string name="pref_brightness">Brightness</string>
+    <string name="pref_list_size">List text size</string>
+    <string name="pref_show_colors">Show entry colors</string>
+    <string name="pref_colorize_pw">Colorize passwords</string>
+    <string name="pref_hide_expired">Hide expired entries</string>
+    <string name="pref_hide_templates">Hide templates group</string>
+    <string name="pref_show_user_list">Show username in list</string>
+    <string name="pref_show_group_count">Show group entry count</string>
+    <string name="pref_recursive_count">Recursive entry count</string>
+    <string name="pref_show_tags">Show tags in list</string>
+    <string name="pref_show_otp_list">Show live OTP in list</string>
+    <string name="pref_show_uuid">Show UUID in list</string>
+    <string name="pref_mono_fields">Monospace protected fields</string>
+
+    <string name="pref_db_desc">Description</string>
+    <string name="pref_db_def_user">Default username</string>
+    <string name="pref_db_color">Database color</string>
+    <string name="pref_save_as_rename">Rename / Save copy as…</string>
+    <string name="pref_db_version">Format version</string>
+    <string name="pref_upgrade_kdbx_confirm">Upgrade database from KDBX 3.1 to KDBX 4.1? This cannot be downgraded by older apps.</string>
+    <string name="pref_db_compression">GZip compression</string>
+    <string name="pref_db_remove_unlinked">Remove unlinked binaries</string>
+    <string name="pref_removed_unlinked">Removed %1$d unlinked binary(s)</string>
+    <string name="pref_recycle_enable">Enable Recycle Bin</string>
+    <string name="pref_recycle_group">Recycle Bin group</string>
+    <string name="pref_templates_enable">Enable Templates group</string>
+    <string name="pref_templates_group">Templates group</string>
+    <string name="pref_history_max_items">Max history items</string>
+    <string name="pref_history_max_size">Max history size</string>
+    <string name="pref_mk_rec">Recommend key change (days)</string>
+    <string name="pref_mk_force">Force key change (days)</string>
+    <string name="pref_mk_force_once">Force change on next open</string>
+
+    <string name="about_body">LytsoVault v2.1.0
+Pure native Android SDK edition with complete KeePassDX feature parity — zero AndroidX, Material, Kotlin stdlib, OkHttp, Room, or BouncyCastle.
+
+• KDBX 3.1 / 4.0 / 4.1 lossless engine
+• AES-256-CBC, ChaCha20, Twofish-256
+• Argon2id / Argon2d (C/JNI) &amp; AES-KDF + Benchmark
+• Full OTP: TOTP, HOTP, Steam, TimeOtp/HmacOtp
+• User Verification (Fingerprint / PIN / Pattern)
+• 69 standard icons + custom icons + attachments
+• AutofillService + Magikeyboard IME
+• Cloud Sync (5 safety locks)
+
+GPL-3.0-or-later • Signed by Lytso.
+Argon2 C core adapted under GPL-3.0 / CC0.</string>
 </resources>

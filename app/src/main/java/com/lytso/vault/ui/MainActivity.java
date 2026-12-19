@@ -1,22 +1,21 @@
 /*
  * Copyright 2026 Lytso.
  * GPL-3.0-or-later — Part of LytsoVault.
- * Home screen: Swiss-Terminal wordmark, protected managed vault status card, recents, quick actions.
+ * Entry screen: open vault, create new vault (full format/cipher/KDF picker),
+ * manage recent vaults (pin default, rename label, remove, broken detection), shortcuts.
  */
 package com.lytso.vault.ui;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.text.InputType;
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -25,6 +24,7 @@ import android.widget.Toast;
 import com.lytso.vault.R;
 import com.lytso.vault.cloudsync.CloudSyncManager;
 import com.lytso.vault.cloudsync.SyncModels;
+import com.lytso.vault.core.AppPrefs;
 import com.lytso.vault.core.RecentVaultsStore;
 import com.lytso.vault.core.VaultSession;
 import com.lytso.vault.crypto.Bytes;
@@ -33,15 +33,25 @@ import com.lytso.vault.kdbx.KdbxDatabase;
 
 import java.io.File;
 import java.io.OutputStream;
+import java.text.DateFormat;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 public final class MainActivity extends Activity {
     private static final int REQ_OPEN_KDBX = 101;
     private static final int REQ_CREATE_KDBX = 102;
 
     private VaultTheme theme;
-    private String pendingCreateName;
-    private byte[] pendingCreatePw;
+    private UiKit.ProgressOverlay overlay;
+    private KdbxDatabase pendingNewDb;
+    private String pendingNewPw;
+    private String pendingNewName;
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(UiKit.wrapLocale(newBase));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -54,6 +64,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         if (VaultSession.isUnlocked() && !VaultSession.checkTimeoutAndLock(this)) {
             startActivity(new Intent(this, VaultActivity.class));
+            UiKit.slideForward(this);
             return;
         }
         buildUi();
@@ -61,206 +72,222 @@ public final class MainActivity extends Activity {
 
     private void buildUi() {
         theme = VaultTheme.apply(this);
+        FrameLayout outer = new FrameLayout(this);
         LinearLayout root = UiKit.vbox(this);
 
-        // Header row with Swiss-Terminal brand + Generator + Settings icons
-        LinearLayout header = UiKit.hbox(this);
-        header.setPadding(UiKit.dp(this, 18), UiKit.dp(this, 18), UiKit.dp(this, 10), UiKit.dp(this, 8));
-        LinearLayout brand = UiKit.vbox(this);
-        LinearLayout wordmark = UiKit.hbox(this);
-        TextView p1 = UiKit.text(this, "LYTSO", 22, theme.text, true);
-        p1.setLetterSpacing(0.06f);
-        TextView p2 = UiKit.text(this, "VAULT", 22, theme.accent, true);
-        p2.setLetterSpacing(0.06f);
-        wordmark.addView(p1);
-        wordmark.addView(p2);
-        brand.addView(wordmark);
-        TextView tag = UiKit.mono(this, getString(R.string.tagline), 9.5f, theme.textDim, false);
-        tag.setLetterSpacing(0.12f);
-        brand.addView(tag);
-        header.addView(brand, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        header.addView(UiKit.iconButton(this, VectorIconView.ICON_DICE, theme.textDim, 38, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
+        LinearLayout trailing = UiKit.hbox(this);
+        trailing.addView(UiKit.iconButton(this, VectorIconView.ICON_DICE, theme.textDim, 36, new View.OnClickListener() {
+            @Override public void onClick(View v) {
                 startActivity(new Intent(MainActivity.this, GeneratorActivity.class));
                 UiKit.slideForward(MainActivity.this);
             }
         }));
-        header.addView(UiKit.iconButton(this, VectorIconView.ICON_SETTINGS, theme.text, 38, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
+        trailing.addView(UiKit.iconButton(this, VectorIconView.ICON_SETTINGS, theme.textDim, 36, new View.OnClickListener() {
+            @Override public void onClick(View v) {
                 startActivity(new Intent(MainActivity.this, SettingsActivity.class));
                 UiKit.slideForward(MainActivity.this);
             }
         }));
-        root.addView(header);
+        root.addView(UiKit.topBar(this, theme, getString(R.string.app_name), false, trailing));
         root.addView(UiKit.divider(this, theme));
 
         ScrollView scroll = new ScrollView(this);
         LinearLayout body = UiKit.vbox(this);
-        body.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 10), UiKit.dp(this, 16), UiKit.dp(this, 24));
+        body.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 14), UiKit.dp(this, 16), UiKit.dp(this, 24));
 
-        // Managed Cloud Vault hero card
-        final CloudSyncManager cs = CloudSyncManager.getInstance(this);
-        final SyncModels.VaultSyncConfig cfg = cs.getOrCreatePrimaryConfig();
-        final File managed = cs.managedVaultFile(cfg);
-
-        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.managed_vault)));
-        LinearLayout hero = UiKit.card(this, theme, true);
+        // Hero card
+        LinearLayout hero = UiKit.card(this, theme, false);
         LinearLayout heroRow = UiKit.hbox(this);
-        VectorIconView cloudIcon = new VectorIconView(this, VectorIconView.ICON_CLOUD, theme.accent);
-        LinearLayout.LayoutParams cip = new LinearLayout.LayoutParams(UiKit.dp(this, 26), UiKit.dp(this, 26));
-        cip.rightMargin = UiKit.dp(this, 12);
-        heroRow.addView(cloudIcon, cip);
-
-        LinearLayout heroTxt = UiKit.vbox(this);
-        heroTxt.addView(UiKit.text(this, cfg.displayName, 16, theme.text, true));
-        int statusColor = statusColor(cfg.syncState);
-        String statusText = statusText(cfg.syncState);
-        heroTxt.addView(UiKit.mono(this, "● " + statusText, 11.5f, statusColor, false));
-        if (managed.exists()) {
-            heroTxt.addView(UiKit.mono(this, managed.getName() + " • " + managed.length() + " B", 10.5f, theme.textDim, false));
-        } else {
-            heroTxt.addView(UiKit.text(this, getString(R.string.cs_no_local), 11.5f, theme.textDim, false));
-        }
-        heroRow.addView(heroTxt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        VectorIconView chev = new VectorIconView(this, VectorIconView.ICON_CHEVRON, theme.textDim);
-        heroRow.addView(chev, new LinearLayout.LayoutParams(UiKit.dp(this, 18), UiKit.dp(this, 18)));
+        VectorIconView shield = new VectorIconView(this, VectorIconView.ICON_SHIELD, theme.accent);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(UiKit.dp(this, 36), UiKit.dp(this, 36));
+        sp.rightMargin = UiKit.dp(this, 12);
+        heroRow.addView(shield, sp);
+        LinearLayout ht = UiKit.vbox(this);
+        ht.addView(UiKit.text(this, getString(R.string.hero_title), 17, theme.text, true));
+        ht.addView(UiKit.mono(this, getString(R.string.hero_subtitle), 10.5f, theme.textDim, false));
+        heroRow.addView(ht, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         hero.addView(heroRow);
-        hero.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (managed.exists()) {
-                    Intent i = new Intent(MainActivity.this, UnlockActivity.class);
-                    i.setData(Uri.fromFile(managed));
-                    i.putExtra(UnlockActivity.EXTRA_LABEL, cfg.displayName);
-                    startActivity(i);
-                    UiKit.slideForward(MainActivity.this);
-                } else {
-                    Intent i = new Intent(MainActivity.this, SettingsActivity.class);
-                    i.putExtra(SettingsActivity.EXTRA_PANEL, SettingsActivity.PANEL_CLOUD);
-                    startActivity(i);
-                    UiKit.slideForward(MainActivity.this);
-                }
-            }
-        });
-        body.addView(hero, UiKit.matchWrap(0, UiKit.dp(this, 6)));
 
-        // Recents
-        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.recent_vaults)));
-        List<RecentVaultsStore.Item> recents = RecentVaultsStore.load(this);
-        if (recents.isEmpty()) {
-            LinearLayout empty = UiKit.card(this, theme, false);
-            empty.addView(UiKit.text(this, getString(R.string.no_recent), 13.5f, theme.textDim, false));
-            body.addView(empty, UiKit.matchWrap(0, UiKit.dp(this, 6)));
-        } else {
-            for (final RecentVaultsStore.Item item : recents) {
-                LinearLayout row = UiKit.card(this, theme, true);
-                LinearLayout line = UiKit.hbox(this);
-                VectorIconView ic = new VectorIconView(this, VectorIconView.ICON_LOCK, theme.secondary);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(UiKit.dp(this, 22), UiKit.dp(this, 22));
-                lp.rightMargin = UiKit.dp(this, 12);
-                line.addView(ic, lp);
-                LinearLayout txt = UiKit.vbox(this);
-                txt.addView(UiKit.text(this, item.name, 15, theme.text, true));
-                String shortUri = item.uri.length() > 46 ? "…" + item.uri.substring(item.uri.length() - 44) : item.uri;
-                txt.addView(UiKit.mono(this, shortUri, 10f, theme.textDim, false));
-                line.addView(txt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                line.addView(UiKit.iconButton(this, VectorIconView.ICON_TRASH, theme.textDim, 32, new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        RecentVaultsStore.remove(MainActivity.this, item.uri);
-                        buildUi();
-                    }
-                }));
-                row.addView(line);
-                row.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        Intent i = new Intent(MainActivity.this, UnlockActivity.class);
-                        i.setData(Uri.parse(item.uri));
-                        i.putExtra(UnlockActivity.EXTRA_LABEL, item.name);
-                        startActivity(i);
-                        UiKit.slideForward(MainActivity.this);
-                    }
-                });
-                body.addView(row, UiKit.matchWrap(0, UiKit.dp(this, 8)));
-            }
-        }
-
-        scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        // Bottom action bar
-        root.addView(UiKit.divider(this, theme));
-        LinearLayout bottom = UiKit.hbox(this);
-        bottom.setPadding(UiKit.dp(this, 14), UiKit.dp(this, 10), UiKit.dp(this, 14), UiKit.dp(this, 12));
-        bottom.setBackgroundColor(theme.surface);
-        Button btnNew = UiKit.secondaryBtn(this, theme, getString(R.string.btn_new_vault));
-        LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        b1.rightMargin = UiKit.dp(this, 8);
-        btnNew.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                promptNewVault();
-            }
-        });
+        LinearLayout btnRow = UiKit.hbox(this);
         Button btnOpen = UiKit.primaryBtn(this, theme, getString(R.string.btn_open_vault));
-        LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        p1.rightMargin = UiKit.dp(this, 8);
         btnOpen.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
+            @Override public void onClick(View v) {
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("*/*");
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
                 startActivityForResult(i, REQ_OPEN_KDBX);
             }
         });
-        bottom.addView(btnNew, b1);
-        bottom.addView(btnOpen, b2);
-        root.addView(bottom);
+        Button btnNew = UiKit.secondaryBtn(this, theme, getString(R.string.btn_new_vault));
+        btnNew.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startCreateFlow(); }
+        });
+        btnRow.addView(btnOpen, p1);
+        btnRow.addView(btnNew, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        hero.addView(btnRow, UiKit.matchWrap(UiKit.dp(this, 14), 0));
+        body.addView(hero, UiKit.matchWrap(0, UiKit.dp(this, 10)));
 
-        UiKit.attachRoot(this, root, theme);
+        // Cloud managed vault quick open
+        try {
+            CloudSyncManager cs = CloudSyncManager.getInstance(this);
+            final SyncModels.VaultSyncConfig cfg = cs.getOrCreatePrimaryConfig();
+            final File local = cs.managedVaultFile(cfg);
+            if (local.exists()) {
+                body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cs_cat_status)));
+                String label = cfg.displayName != null && !cfg.displayName.isEmpty() ? cfg.displayName : local.getName();
+                String sub = cfg.syncState.name() + " • " + (local.length() / 1024) + " KB";
+                body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_CLOUD, label, sub, theme.secondary,
+                        new View.OnClickListener() {
+                            @Override public void onClick(View v) {
+                                openUnlock(Uri.fromFile(local), label, "");
+                            }
+                        }));
+            }
+        } catch (Throwable ignored) {}
+
+        // Quick tools
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_tools)));
+        LinearLayout tools = UiKit.hbox(this);
+        Button bCloud = UiKit.secondaryBtn(this, theme, getString(R.string.nav_cloud_sync));
+        LinearLayout.LayoutParams t1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        t1.rightMargin = UiKit.dp(this, 8);
+        bCloud.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Intent i = new Intent(MainActivity.this, SettingsActivity.class);
+                i.putExtra(SettingsActivity.EXTRA_PANEL, SettingsActivity.PANEL_CLOUD);
+                startActivity(i);
+                UiKit.slideForward(MainActivity.this);
+            }
+        });
+        Button bGen = UiKit.secondaryBtn(this, theme, getString(R.string.title_generator));
+        bGen.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, GeneratorActivity.class));
+                UiKit.slideForward(MainActivity.this);
+            }
+        });
+        tools.addView(bCloud, t1);
+        tools.addView(bGen, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        body.addView(tools, UiKit.matchWrap(0, UiKit.dp(this, 8)));
+
+        // Recent vaults
+        if (AppPrefs.showRecentFiles(this)) {
+            List<RecentVaultsStore.Entry> recents = RecentVaultsStore.list(this);
+            String defaultUri = AppPrefs.getDefaultDbUri(this);
+            boolean hideBroken = AppPrefs.hideBrokenLocations(this);
+            if (!recents.isEmpty()) {
+                body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_recent_vaults)));
+                DateFormat df = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Locale.getDefault());
+                for (final RecentVaultsStore.Entry r : recents) {
+                    final boolean ok = RecentVaultsStore.isAccessible(this, r.uri);
+                    if (!ok && hideBroken) continue;
+                    boolean isDefault = r.uri.equals(defaultUri);
+                    String title = (isDefault ? "★ " : "") + r.label;
+                    String sub = (ok ? df.format(new Date(r.lastOpened)) : getString(R.string.label_file_missing))
+                            + (r.keyfileUri.isEmpty() ? "" : " • KEYFILE");
+                    LinearLayout row = UiKit.actionRow(this, theme,
+                            isDefault ? VectorIconView.ICON_STAR : VectorIconView.ICON_KEY,
+                            title, sub, ok ? (isDefault ? theme.warn : theme.accent) : theme.danger,
+                            new View.OnClickListener() {
+                                @Override public void onClick(View v) {
+                                    openUnlock(Uri.parse(r.uri), r.label, r.keyfileUri);
+                                }
+                            });
+                    row.setOnLongClickListener(new View.OnLongClickListener() {
+                        @Override public boolean onLongClick(View v) {
+                            showRecentMenu(r);
+                            return true;
+                        }
+                    });
+                    body.addView(row);
+                }
+            }
+        }
+
+        // Default footer info
+        TextView foot = UiKit.mono(this, "LytsoVault v2.1.0 • KDBX 3.1 / 4.0 / 4.1 • Zero-bloat Native SDK",
+                9.5f, theme.textDim, false);
+        foot.setPadding(UiKit.dp(this, 2), UiKit.dp(this, 16), 0, 0);
+        body.addView(foot);
+
+        scroll.addView(body);
+        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        outer.addView(root, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        overlay = new UiKit.ProgressOverlay(this, theme);
+        outer.addView(overlay.view(), new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        UiKit.attachRoot(this, outer, theme);
     }
 
-    private void promptNewVault() {
-        LinearLayout box = UiKit.vbox(this);
-        int pad = UiKit.dp(this, 18);
-        box.setPadding(pad, UiKit.dp(this, 8), pad, UiKit.dp(this, 4));
-        final EditText etName = UiKit.input(this, theme, getString(R.string.hint_vault_name), false);
-        etName.setText("LytsoVault");
-        final EditText etPw = UiKit.input(this, theme, getString(R.string.hint_password), true);
-        etPw.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        final EditText etConfirm = UiKit.input(this, theme, getString(R.string.hint_password_confirm), true);
-        etConfirm.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        box.addView(etName, UiKit.matchWrap(0, UiKit.dp(this, 8)));
-        box.addView(etPw, UiKit.matchWrap(0, UiKit.dp(this, 8)));
-        box.addView(etConfirm, UiKit.matchWrap(0, 0));
+    private void showRecentMenu(final RecentVaultsStore.Entry r) {
+        boolean isDef = r.uri.equals(AppPrefs.getDefaultDbUri(this));
+        String[] opts = {
+            getString(R.string.btn_open_vault),
+            getString(isDef ? R.string.btn_unpin_default : R.string.btn_pin_default),
+            getString(R.string.btn_rename),
+            getString(R.string.label_info),
+            getString(R.string.btn_remove_recent)
+        };
+        UiKit.dialog(this, theme).setTitle(r.label).setItems(opts, new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int w) {
+                if (w == 0) openUnlock(Uri.parse(r.uri), r.label, r.keyfileUri);
+                else if (w == 1) {
+                    AppPrefs.setDefaultDbUri(MainActivity.this, isDef ? "" : r.uri);
+                    buildUi();
+                } else if (w == 2) {
+                    UiKit.textDialog(MainActivity.this, theme, getString(R.string.btn_rename), r.label,
+                            false, false, new UiKit.TextCallback() {
+                                @Override public void onText(String value) {
+                                    if (!value.trim().isEmpty()) {
+                                        RecentVaultsStore.rename(MainActivity.this, r.uri, value.trim());
+                                        buildUi();
+                                    }
+                                }
+                            });
+                } else if (w == 3) {
+                    UiKit.dialog(MainActivity.this, theme)
+                            .setTitle(r.label)
+                            .setMessage("URI:\n" + r.uri + (r.keyfileUri.isEmpty() ? "" : "\n\nKeyfile:\n" + r.keyfileUri))
+                            .setPositiveButton(android.R.string.ok, null).show();
+                } else {
+                    RecentVaultsStore.remove(MainActivity.this, r.uri);
+                    buildUi();
+                }
+            }
+        }).show();
+    }
 
-        new AlertDialog.Builder(this, theme.isDark ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
-                .setTitle(R.string.label_create_vault_title)
-                .setView(box)
-                .setPositiveButton(R.string.btn_save, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        String pw1 = etPw.getText().toString();
-                        String pw2 = etConfirm.getText().toString();
-                        if (!pw1.equals(pw2) || pw1.isEmpty()) {
-                            Toast.makeText(MainActivity.this, R.string.label_password_mismatch, Toast.LENGTH_SHORT).show();
-                            return;
-                        }
-                        pendingCreateName = etName.getText().toString().trim();
-                        if (pendingCreateName.isEmpty()) pendingCreateName = "LytsoVault";
-                        pendingCreatePw = Bytes.utf8(pw1);
-                        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                        i.addCategory(Intent.CATEGORY_OPENABLE);
-                        i.setType("application/octet-stream");
-                        i.putExtra(Intent.EXTRA_TITLE, pendingCreateName.replaceAll("[^a-zA-Z0-9_-]", "_") + ".kdbx");
-                        startActivityForResult(i, REQ_CREATE_KDBX);
-                    }
-                })
-                .setNegativeButton(R.string.btn_cancel, null)
-                .show();
+    private void startCreateFlow() {
+        DatabaseCreateDialog.show(this, theme, new DatabaseCreateDialog.Callback() {
+            @Override public void onConfigured(String fileName, KdbxDatabase db, String password) {
+                pendingNewDb = db;
+                pendingNewPw = password;
+                pendingNewName = fileName;
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("application/octet-stream");
+                i.putExtra(Intent.EXTRA_TITLE, fileName);
+                startActivityForResult(i, REQ_CREATE_KDBX);
+            }
+        });
+    }
+
+    private void openUnlock(Uri uri, String label, String keyfileUri) {
+        Intent i = new Intent(this, UnlockActivity.class);
+        i.setData(uri);
+        i.putExtra(UnlockActivity.EXTRA_LABEL, label);
+        if (keyfileUri != null && !keyfileUri.isEmpty()) {
+            i.putExtra(UnlockActivity.EXTRA_KEYFILE_URI, keyfileUri);
+        }
+        startActivity(i);
+        UiKit.slideForward(this);
     }
 
     @Override
@@ -268,92 +295,59 @@ public final class MainActivity extends Activity {
         super.onActivityResult(reqCode, resCode, data);
         if (resCode != RESULT_OK || data == null || data.getData() == null) return;
         final Uri uri = data.getData();
+        try {
+            getContentResolver().takePersistableUriPermission(uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (Throwable ignored) {}
+
         if (reqCode == REQ_OPEN_KDBX) {
-            try {
-                getContentResolver().takePersistableUriPermission(
-                        uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            } catch (Exception ignored) {}
-            String name = uri.getLastPathSegment();
-            if (name == null || name.isEmpty()) name = "vault.kdbx";
-            int slash = name.lastIndexOf('/');
-            if (slash >= 0) name = name.substring(slash + 1);
-            RecentVaultsStore.add(this, uri.toString(), name);
-            Intent i = new Intent(this, UnlockActivity.class);
-            i.setData(uri);
-            i.putExtra(UnlockActivity.EXTRA_LABEL, name);
-            startActivity(i);
-            UiKit.slideForward(this);
-        } else if (reqCode == REQ_CREATE_KDBX && pendingCreatePw != null) {
-            final byte[] pw = pendingCreatePw;
-            final String name = pendingCreateName;
-            pendingCreatePw = null;
+            String seg = uri.getLastPathSegment();
+            String label = (seg == null || seg.isEmpty()) ? "vault.kdbx" : seg;
+            int sl = label.lastIndexOf('/');
+            if (sl >= 0) label = label.substring(sl + 1);
+            openUnlock(uri, label, "");
+        } else if (reqCode == REQ_CREATE_KDBX && pendingNewDb != null) {
+            final KdbxDatabase db = pendingNewDb;
+            final String pw = pendingNewPw == null ? "" : pendingNewPw;
+            final String name = pendingNewName == null ? "vault.kdbx" : pendingNewName;
+            pendingNewDb = null;
+            pendingNewPw = null;
+            overlay.show(getString(R.string.label_creating_vault), db.cipherLabel() + " • " + db.kdfLabel());
             new Thread(new Runnable() {
-                @Override
-                public void run() {
+                @Override public void run() {
+                    byte[] pwBytes = Bytes.utf8(pw);
                     try {
-                        KdbxDatabase db = KdbxDatabase.createNew(name, true);
-                        byte[] encoded = KdbxCodec.write(db, pw, null);
+                        byte[] encoded = KdbxCodec.write(db, pwBytes, null);
                         OutputStream os = getContentResolver().openOutputStream(uri, "wt");
-                        if (os == null) throw new IllegalStateException("Cannot write file");
+                        if (os == null) throw new IllegalStateException("Cannot open destination URI");
                         os.write(encoded);
                         os.flush();
                         os.close();
-                        try {
-                            getContentResolver().takePersistableUriPermission(
-                                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                        } catch (Exception ignored) {}
-                        RecentVaultsStore.add(MainActivity.this, uri.toString(), name);
-                        VaultSession.open(db, uri, null, name, pw, null);
-                        Bytes.wipe(pw);
+                        byte[] sha = Bytes.sha256(encoded);
                         Bytes.wipe(encoded);
+                        RecentVaultsStore.add(MainActivity.this, uri.toString(), name);
+                        VaultSession.open(db, uri, null, name, pwBytes, null, false, sha);
+                        Bytes.wipe(pwBytes);
                         runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                Toast.makeText(MainActivity.this, R.string.label_create_vault_ok, Toast.LENGTH_SHORT).show();
+                            @Override public void run() {
+                                overlay.hide();
                                 startActivity(new Intent(MainActivity.this, VaultActivity.class));
                                 UiKit.slideForward(MainActivity.this);
                             }
                         });
                     } catch (final Exception e) {
-                        Bytes.wipe(pw);
+                        Bytes.wipe(pwBytes);
                         runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                Toast.makeText(MainActivity.this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
+                            @Override public void run() {
+                                overlay.hide();
+                                Toast.makeText(MainActivity.this,
+                                        getString(R.string.label_save_failed, e.getMessage()),
+                                        Toast.LENGTH_LONG).show();
                             }
                         });
                     }
                 }
             }).start();
-        }
-    }
-
-    private int statusColor(SyncModels.SyncState s) {
-        switch (s) {
-            case SYNCED:
-            case MERGED:
-                return theme.secondary;
-            case SYNCING:
-                return theme.accent;
-            case CONFLICT_SAVED:
-            case REMOTE_MISSING:
-                return theme.warn;
-            case ERROR:
-                return theme.danger;
-            default:
-                return theme.textDim;
-        }
-    }
-
-    private String statusText(SyncModels.SyncState s) {
-        switch (s) {
-            case SYNCING: return getString(R.string.cs_state_syncing);
-            case SYNCED: return getString(R.string.cs_state_synced);
-            case MERGED: return getString(R.string.cs_state_merged);
-            case CONFLICT_SAVED: return getString(R.string.cs_state_conflict);
-            case REMOTE_MISSING: return getString(R.string.cs_state_missing);
-            case ERROR: return getString(R.string.cs_state_error);
-            default: return getString(R.string.cs_state_idle);
         }
     }
 }

@@ -13,6 +13,7 @@ import com.lytso.vault.crypto.Bytes;
 import com.lytso.vault.crypto.ChaCha20;
 import com.lytso.vault.crypto.KeyfileParser;
 import com.lytso.vault.crypto.NativeArgon2;
+import com.lytso.vault.crypto.PasswordGenerator;
 import com.lytso.vault.crypto.Salsa20;
 import com.lytso.vault.crypto.Totp;
 import com.lytso.vault.crypto.Twofish;
@@ -268,5 +269,130 @@ public class LytsoVaultCoreTest {
         assertEquals(SyncModels.SyncOutcome.Kind.CONFLICT_SAVED, outConf.kind);
         assertEquals(3, attempts[0]);
         assertTrue(outConf.conflictFile.exists());
+    }
+
+    @Test
+    public void otpUrlEncodedSteamHotpAndKeePass2Fields() {
+        // Regression test for real-device crash: IllegalArgumentException: Invalid Base32 char: %
+        Totp enc = Totp.parse("otpauth://totp/GitHub:lui%40mail.com?secret=JBSWY3DPEHPK3PXP%3D%3D&issuer=GitHub");
+        assertNotNull(enc);
+        assertEquals(6, enc.safeGenerate(1700000000L).length());
+
+        Totp dblEnc = Totp.parse("otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQ%253D%253D");
+        assertNotNull(dblEnc);
+        assertFalse(dblEnc.safeGenerate(59L).isEmpty());
+
+        // HOTP RFC 4226 official vectors for "12345678901234567890"
+        Totp hotp = Totp.parse("otpauth://hotp/Test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&counter=0&digits=6");
+        assertNotNull(hotp);
+        assertEquals(Totp.Type.HOTP, hotp.type);
+        assertEquals("755224", hotp.generate(0));
+
+        // Steam Guard 5-char token
+        Totp steam = Totp.parse("otpauth://totp/Steam:user?secret=JBSWY3DPEHPK3PXP&encoder=steam&digits=5");
+        assertNotNull(steam);
+        assertEquals(Totp.TokenType.STEAM, steam.tokenType);
+        String sc = steam.safeGenerate(1700000000L);
+        assertEquals(5, sc.length());
+
+        // KeePass2 TimeOtp-* fields
+        KdbxDatabase db = KdbxDatabase.createNew("OtpDb", false);
+        XmlNode e = db.createEntry(db.getRootGroup(), "KP2", "u", "p", "", "", "", "");
+        KdbxDatabase.setEntryString(e, "TimeOtp-Secret-Base32", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", true);
+        KdbxDatabase.setEntryString(e, "TimeOtp-Length", "8", false);
+        KdbxDatabase.setEntryString(e, "TimeOtp-Period", "30", false);
+        KdbxDatabase.setEntryString(e, "TimeOtp-Algorithm", "HMAC-SHA-1", false);
+        Totp kp2 = Totp.parseFromEntry(e);
+        assertNotNull(kp2);
+        assertEquals("94287082", kp2.generate(59L));
+
+        // HOTP counter increment helper
+        XmlNode he = db.createEntry(db.getRootGroup(), "HOTP", "u", "p", "", "", "", "");
+        hotp.applyToEntry(he, "HOTP", "u", true);
+        Totp next = Totp.incrementHotpCounter(he);
+        assertEquals(1L, next.counter);
+        assertEquals("287082", next.generate(0));
+
+        // TOTP Seed + TOTP Settings (Steam)
+        XmlNode te = db.createEntry(db.getRootGroup(), "Tray", "u", "p", "", "", "", "");
+        KdbxDatabase.setEntryString(te, "TOTP Seed", "JBSWY3DPEHPK3PXP", true);
+        KdbxDatabase.setEntryString(te, "TOTP Settings", "30;S", false);
+        Totp tray = Totp.parseFromEntry(te);
+        assertNotNull(tray);
+        assertEquals(Totp.TokenType.STEAM, tray.tokenType);
+        assertEquals(5, tray.safeGenerate(1700000000L).length());
+
+        // Never crashes even on garbage
+        assertNull(Totp.parse("%%%not-base32%%%"));
+    }
+
+    @Test
+    public void fullKeePassDxDatabaseParityOperations() throws Exception {
+        // Password & passphrase generators
+        PasswordGenerator.Options o = new PasswordGenerator.Options();
+        o.length = 24;
+        o.minus = true;
+        o.underline = true;
+        o.brackets = true;
+        o.excludeAmbiguous = true;
+        o.atLeastOneFromEach = true;
+        String pw = PasswordGenerator.generate(o);
+        assertEquals(24, pw.length());
+        assertFalse(pw.contains("0") || pw.contains("O") || pw.contains("l") || pw.contains("I"));
+        String phrase = PasswordGenerator.generatePassphrase(
+                new String[]{"alpha", "bravo", "delta", "echo"}, 4, ".", PasswordGenerator.CASE_TITLE);
+        assertEquals(4, phrase.split("\\.").length);
+
+        // KDBX 4.1 advanced creation, attachments, unlinked cleanup, icons, move/copy/dup, recycle bin, search, sort
+        KdbxDatabase db = KdbxDatabase.createNewAdvanced("Parity", true,
+                KdbxConstants.CIPHER_CHACHA20, KdbxDatabase.KdfType.AES_KDF, 100L, 0L, 1);
+        assertEquals("ChaCha20", db.cipherLabel());
+        assertEquals("AES-KDF", db.kdfLabel());
+        db.setDatabaseName("RenamedVault");
+        db.setDatabaseDescription("Full parity");
+        db.setDefaultUsername("default_lui");
+        db.setColorHex("#22D3EE");
+
+        String iconUuid = db.addCustomIcon(Bytes.utf8("fake-png"), "ico.png");
+        assertEquals(1, db.getCustomIcons().size());
+        assertNotNull(db.getCustomIconBytes(iconUuid));
+
+        XmlNode g1 = db.createGroup(db.getRootGroup(), "Work");
+        XmlNode e1 = db.createEntry(g1, "Alpha", "alice", "pw1", "https://alpha.test", "secret note", "work,vip", "");
+        db.addAttachment(e1, "keep.txt", Bytes.utf8("keep-data"), true);
+        db.innerBinaries.add(new KdbxDatabase.InnerBinary(0, Bytes.utf8("orphan-data")));
+        assertEquals(1, db.removeUnlinkedBinaries());
+        assertEquals("keep-data", new String(db.getAttachmentBytes(e1, "keep.txt"), "UTF-8"));
+
+        XmlNode dup = db.duplicateEntry(e1);
+        assertNotEquals(e1.childText("UUID", ""), dup.childText("UUID", ""));
+        db.deleteEntry(dup, false);
+        assertTrue(db.isInRecycleBin(dup));
+        db.emptyRecycleBin();
+        assertNull(db.findEntryByUuid(dup.childText("UUID", "")));
+
+        KdbxDatabase.SearchParameters sp = new KdbxDatabase.SearchParameters();
+        sp.query = "^Alp.*";
+        sp.isRegex = true;
+        assertEquals(1, db.searchEntries(sp, db.getRootGroup()).size());
+
+        // Round-trip unknown outer/inner header field preservation
+        db.unknownOuterHeaders.add(new KdbxDatabase.RawHeaderField(99, Bytes.utf8("ext")));
+        db.unknownInnerHeaders.add(new KdbxDatabase.RawHeaderField(98, Bytes.utf8("iext")));
+        byte[] raw = KdbxCodec.write(db, Bytes.utf8("pass"), null);
+        KdbxDatabase back = KdbxCodec.read(raw, Bytes.utf8("pass"), null);
+        assertEquals("RenamedVault", back.getDatabaseName());
+        assertEquals("default_lui", back.getDefaultUsername());
+        assertEquals("#22D3EE", back.getColorHex());
+        assertEquals(1, back.unknownOuterHeaders.size());
+        assertEquals(1, back.unknownInnerHeaders.size());
+
+        // Upgrade KDBX 3.1 -> 4.1 migrates Meta/Binaries
+        KdbxDatabase old31 = KdbxDatabase.createNewKdbx31("Old");
+        XmlNode oe = old31.createEntry(old31.getRootGroup(), "OldEntry", "u", "p", "", "", "", "");
+        old31.addAttachment(oe, "doc.txt", Bytes.utf8("old-att"), false);
+        old31.upgradeToKdbx41();
+        assertTrue(old31.isKdbx4());
+        assertEquals("old-att", new String(old31.getAttachmentBytes(oe, "doc.txt"), "UTF-8"));
     }
 }

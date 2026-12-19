@@ -120,6 +120,7 @@ public final class KdbxCodec {
                     db.publicCustomData = val;
                     break;
                 default:
+                    db.unknownOuterHeaders.add(new KdbxDatabase.RawHeaderField(id, val));
                     break;
             }
             if (id == KdbxConstants.HDR_END) break;
@@ -180,6 +181,8 @@ public final class KdbxCodec {
                     int flags = ival.length > 0 ? (ival[0] & 0xFF) : 0;
                     byte[] binData = ival.length > 1 ? Arrays.copyOfRange(ival, 1, ival.length) : new byte[0];
                     db.innerBinaries.add(new KdbxDatabase.InnerBinary(flags, binData));
+                } else {
+                    db.unknownInnerHeaders.add(new KdbxDatabase.RawHeaderField(iid, ival));
                 }
             }
             xmlBytes = Arrays.copyOfRange(payload, ipos, payload.length);
@@ -252,6 +255,9 @@ public final class KdbxCodec {
             writeHeaderField(hdrOut, major, KdbxConstants.HDR_STREAM_START_BYTES, streamStartBytes);
             writeHeaderField(hdrOut, major, KdbxConstants.HDR_INNER_RANDOM_STREAM_ID, Bytes.i32LE(streamId));
         }
+        for (KdbxDatabase.RawHeaderField f : db.unknownOuterHeaders) {
+            writeHeaderField(hdrOut, major, f.id, f.value);
+        }
         writeHeaderField(hdrOut, major, KdbxConstants.HDR_END, new byte[]{'\r', '\n', '\r', '\n'});
         byte[] headerBytes = hdrOut.toByteArray();
 
@@ -282,6 +288,9 @@ public final class KdbxCodec {
                 System.arraycopy(bin.data, 0, packed, 1, bin.data.length);
                 writeInnerField(innerOut, KdbxConstants.IHDR_BINARY, packed);
             }
+            for (KdbxDatabase.RawHeaderField f : db.unknownInnerHeaders) {
+                writeInnerField(innerOut, f.id, f.value);
+            }
             writeInnerField(innerOut, KdbxConstants.IHDR_END, new byte[0]);
             writeBytes(innerOut, xmlBytes);
             Bytes.wipe(xmlBytes);
@@ -309,7 +318,7 @@ public final class KdbxCodec {
         return fileOut.toByteArray();
     }
 
-    private static byte[] deriveTransformedKey(KdbxDatabase db, byte[] composite) throws IOException {
+    public static byte[] deriveTransformedKey(KdbxDatabase db, byte[] composite) throws IOException {
         if (!db.isKdbx4()) {
             return AesKdf.transform(composite, db.transformSeed, db.transformRounds);
         }

@@ -9,7 +9,10 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.os.Build;
 
+import com.lytso.vault.core.AppPrefs;
+import com.lytso.vault.core.ClipboardGuard;
 import com.lytso.vault.core.VaultSession;
 
 public final class LytsoVaultApp extends Application {
@@ -17,11 +20,19 @@ public final class LytsoVaultApp extends Application {
     public void onCreate() {
         super.onCreate();
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
-        registerReceiver(new BroadcastReceiver() {
+        BroadcastReceiver screenOff = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                VaultSession.lock();
+                if (AppPrefs.isLockOnScreenOff(context)) {
+                    VaultSession.lock();
+                    ClipboardGuard.cancelNotifications(context);
+                }
             }
-        }, filter);
+        };
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(screenOff, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(screenOff, filter);
+        }
     }
 }

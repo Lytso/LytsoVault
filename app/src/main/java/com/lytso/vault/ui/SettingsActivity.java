@@ -1,23 +1,25 @@
 /*
  * Copyright 2026 Lytso.
+ * Copyright 2017-2026 Jeremy Jamet / Kunzisoft (complete KeePassDX preferences parity).
  * GPL-3.0-or-later — Part of LytsoVault.
- * Unified single-Activity Settings with native horizontal sliding panels:
- * Root -> Cloud Sync / Appearance / Security / Snapshots / Conflicts / About.
+ * Unified single-Activity Settings with native horizontal sliding panels covering ALL 12
+ * KeePassDX preference screens + Cloud Sync (all 5 safety locks) + OAuth redirect.
  */
 package com.lytso.vault.ui;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.InputType;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
-import android.widget.CheckBox;
-import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -31,30 +33,64 @@ import com.lytso.vault.cloudsync.GoogleDriveProvider;
 import com.lytso.vault.cloudsync.SyncModels;
 import com.lytso.vault.cloudsync.VaultSecretStore;
 import com.lytso.vault.core.AppPrefs;
+import com.lytso.vault.core.BiometricHelper;
 import com.lytso.vault.core.VaultSession;
+import com.lytso.vault.crypto.Bytes;
+import com.lytso.vault.crypto.KeyfileParser;
+import com.lytso.vault.kdbx.KdbxCodec;
+import com.lytso.vault.kdbx.KdbxConstants;
+import com.lytso.vault.kdbx.KdbxDatabase;
+import com.lytso.vault.kdbx.KdbxMerger;
+import com.lytso.vault.kdbx.XmlNode;
 
 import java.io.File;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.text.DateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public final class SettingsActivity extends Activity {
     public static final String EXTRA_PANEL = "panel";
     public static final int PANEL_ROOT = 0;
     public static final int PANEL_CLOUD = 1;
     public static final int PANEL_APPEARANCE = 2;
-    public static final int PANEL_SECURITY = 3;
+    public static final int PANEL_APP = 3;
     public static final int PANEL_ABOUT = 4;
+    public static final int PANEL_FORM = 5;
+    public static final int PANEL_AUTOFILL = 6;
+    public static final int PANEL_KEYBOARD = 7;
+    public static final int PANEL_PASSKEYS = 8;
+    public static final int PANEL_DEVICE_UNLOCK = 9;
+    public static final int PANEL_DB = 10;
+    public static final int PANEL_DB_SECURITY = 11;
+    public static final int PANEL_DB_MASTER_KEY = 12;
 
     private static final int REQ_IMPORT_KDBX = 401;
+    private static final int REQ_EXPORT_PREFS = 402;
+    private static final int REQ_IMPORT_PREFS = 403;
+    private static final int REQ_SAVE_AS = 404;
+    private static final int REQ_MERGE = 405;
+    private static final int REQ_NEW_KEYFILE = 406;
 
     private VaultTheme theme;
     private FrameLayout panelHost;
     private TextView titleTv;
+    private UiKit.ProgressOverlay overlay;
+    private final List<Integer> panelStack = new ArrayList<Integer>();
     private int currentPanel = PANEL_ROOT;
     private CloudSyncManager cs;
     private String lastVersioningMsg;
+    private byte[] pendingNewKeyfile;
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(UiKit.wrapLocale(newBase));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -62,7 +98,7 @@ public final class SettingsActivity extends Activity {
         cs = CloudSyncManager.getInstance(this);
         currentPanel = getIntent().getIntExtra(EXTRA_PANEL, PANEL_ROOT);
         buildShell();
-        showPanel(currentPanel, false, false);
+        showPanel(currentPanel, false, false, false);
         handleOAuth(getIntent());
     }
 
@@ -71,7 +107,7 @@ public final class SettingsActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         if (intent.hasExtra(EXTRA_PANEL)) {
-            showPanel(intent.getIntExtra(EXTRA_PANEL, PANEL_ROOT), true, false);
+            showPanel(intent.getIntExtra(EXTRA_PANEL, PANEL_ROOT), true, false, true);
         }
         handleOAuth(intent);
     }
@@ -82,23 +118,20 @@ public final class SettingsActivity extends Activity {
         intent.setData(null);
         final SyncModels.VaultSyncConfig cfg = cs.getOrCreatePrimaryConfig();
         if (cfg.driveClientId == null || cfg.driveClientId.trim().isEmpty()) return;
-        showPanel(PANEL_CLOUD, false, false);
+        showPanel(PANEL_CLOUD, false, false, false);
         new Thread(new Runnable() {
-            @Override
-            public void run() {
+            @Override public void run() {
                 try {
                     cs.driveOAuth.handleRedirect(cfg.vaultId, cfg.driveClientId, data);
                     runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
+                        @Override public void run() {
                             Toast.makeText(SettingsActivity.this, R.string.cs_drive_connected, Toast.LENGTH_SHORT).show();
-                            showPanel(PANEL_CLOUD, false, false);
+                            showPanel(PANEL_CLOUD, false, false, false);
                         }
                     });
                 } catch (final Exception e) {
                     runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
+                        @Override public void run() {
                             Toast.makeText(SettingsActivity.this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
                         }
                     });
@@ -109,6 +142,7 @@ public final class SettingsActivity extends Activity {
 
     private void buildShell() {
         theme = VaultTheme.apply(this);
+        FrameLayout outer = new FrameLayout(this);
         LinearLayout root = UiKit.vbox(this);
 
         LinearLayout bar = UiKit.hbox(this);
@@ -128,15 +162,39 @@ public final class SettingsActivity extends Activity {
 
         panelHost = new FrameLayout(this);
         root.addView(panelHost, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        UiKit.attachRoot(this, root, theme);
+        outer.addView(root, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        overlay = new UiKit.ProgressOverlay(this, theme);
+        outer.addView(overlay.view(), new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        UiKit.attachRoot(this, outer, theme);
     }
 
-    private void showPanel(int panel, boolean animate, boolean back) {
+    private void navigateTo(int panel) {
+        showPanel(panel, true, false, true);
+    }
+
+    private void refreshCurrentPanel() {
+        showPanel(currentPanel, false, false, false);
+    }
+
+    private void showPanel(int panel, boolean animate, boolean back, boolean pushStack) {
+        if (pushStack && panel != currentPanel) panelStack.add(currentPanel);
         currentPanel = panel;
         switch (panel) {
             case PANEL_CLOUD: titleTv.setText(R.string.set_cloud_sync); break;
             case PANEL_APPEARANCE: titleTv.setText(R.string.set_appearance); break;
-            case PANEL_SECURITY: titleTv.setText(R.string.set_security); break;
+            case PANEL_APP: titleTv.setText(R.string.set_app); break;
+            case PANEL_FORM: titleTv.setText(R.string.set_form_filling); break;
+            case PANEL_AUTOFILL: titleTv.setText(R.string.set_autofill); break;
+            case PANEL_KEYBOARD: titleTv.setText(R.string.set_magikeyboard); break;
+            case PANEL_PASSKEYS: titleTv.setText(R.string.set_passkeys); break;
+            case PANEL_DEVICE_UNLOCK: titleTv.setText(R.string.set_device_unlock); break;
+            case PANEL_DB: titleTv.setText(R.string.set_database); break;
+            case PANEL_DB_SECURITY: titleTv.setText(R.string.set_db_security); break;
+            case PANEL_DB_MASTER_KEY: titleTv.setText(R.string.set_master_key); break;
             case PANEL_ABOUT: titleTv.setText(R.string.set_about); break;
             default: titleTv.setText(R.string.settings_title); break;
         }
@@ -154,8 +212,7 @@ public final class SettingsActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         next.animate().translationX(0f).setDuration(200).start();
         prev.animate().translationX(back ? width : -width * 0.35f).setDuration(200).withEndAction(new Runnable() {
-            @Override
-            public void run() { panelHost.removeView(prev); }
+            @Override public void run() { panelHost.removeView(prev); }
         }).start();
     }
 
@@ -163,150 +220,684 @@ public final class SettingsActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         LinearLayout body = UiKit.vbox(this);
         body.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 10), UiKit.dp(this, 16), UiKit.dp(this, 28));
-        if (panel == PANEL_CLOUD) buildCloudPanel(body);
-        else if (panel == PANEL_APPEARANCE) buildAppearancePanel(body);
-        else if (panel == PANEL_SECURITY) buildSecurityPanel(body);
-        else if (panel == PANEL_ABOUT) buildAboutPanel(body);
-        else buildRootPanel(body);
+        switch (panel) {
+            case PANEL_CLOUD: buildCloudPanel(body); break;
+            case PANEL_APPEARANCE: buildAppearancePanel(body); break;
+            case PANEL_APP: buildAppPanel(body); break;
+            case PANEL_FORM: buildFormPanel(body); break;
+            case PANEL_AUTOFILL: buildAutofillPanel(body); break;
+            case PANEL_KEYBOARD: buildKeyboardPanel(body); break;
+            case PANEL_PASSKEYS: buildPasskeysPanel(body); break;
+            case PANEL_DEVICE_UNLOCK: buildDeviceUnlockPanel(body); break;
+            case PANEL_DB: buildDatabasePanel(body); break;
+            case PANEL_DB_SECURITY: buildDbSecurityPanel(body); break;
+            case PANEL_DB_MASTER_KEY: buildMasterKeyPanel(body); break;
+            case PANEL_ABOUT: buildAboutPanel(body); break;
+            default: buildRootPanel(body); break;
+        }
         scroll.addView(body);
         return scroll;
     }
 
+    // ---------- ROOT ----------
     private void buildRootPanel(LinearLayout body) {
-        SyncModels.VaultSyncConfig cfg = cs.getOrCreatePrimaryConfig();
-        body.addView(navRow(VectorIconView.ICON_CLOUD, getString(R.string.set_cloud_sync),
-                stateText(cfg.syncState), theme.accent, new View.OnClickListener() {
-                    @Override public void onClick(View v) { showPanel(PANEL_CLOUD, true, false); }
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_application)));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_CLOUD,
+                getString(R.string.set_cloud_sync), getString(R.string.set_cloud_sync_sub), theme.accent,
+                v -> navigateTo(PANEL_CLOUD)));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_SETTINGS,
+                getString(R.string.set_app), getString(R.string.set_app_sub), theme.accent,
+                v -> navigateTo(PANEL_APP)));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_KEYBOARD,
+                getString(R.string.set_form_filling), getString(R.string.set_form_filling_sub), theme.secondary,
+                v -> navigateTo(PANEL_FORM)));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_FINGERPRINT,
+                getString(R.string.set_device_unlock), getString(R.string.set_device_unlock_sub), theme.accent,
+                v -> navigateTo(PANEL_DEVICE_UNLOCK)));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_PALETTE,
+                getString(R.string.set_appearance), getString(VaultTheme.THEME_NAME_RES[AppPrefs.getThemeIndex(this) % 5]),
+                theme.secondary, v -> navigateTo(PANEL_APPEARANCE)));
+
+        boolean unlocked = VaultSession.isUnlocked() && VaultSession.database != null;
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_database)));
+        String lockHint = unlocked ? "" : getString(R.string.label_unlock_db_first);
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_FOLDER,
+                getString(R.string.set_database),
+                unlocked ? VaultSession.database.getDatabaseName() + " • KDBX " + VaultSession.database.versionLabel() : lockHint,
+                unlocked ? theme.accent : theme.textDim, v -> {
+                    if (unlocked) navigateTo(PANEL_DB);
+                    else Toast.makeText(this, R.string.label_unlock_db_first, Toast.LENGTH_SHORT).show();
                 }));
-        body.addView(navRow(VectorIconView.ICON_EDIT, getString(R.string.set_appearance),
-                getString(VaultTheme.THEME_NAME_RES[Math.max(0, Math.min(4, AppPrefs.getThemeIndex(this)))]),
-                theme.secondary, new View.OnClickListener() {
-                    @Override public void onClick(View v) { showPanel(PANEL_APPEARANCE, true, false); }
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_SHIELD,
+                getString(R.string.set_db_security),
+                unlocked ? VaultSession.database.cipherLabel() + " • " + VaultSession.database.kdfLabel() : lockHint,
+                unlocked ? theme.secondary : theme.textDim, v -> {
+                    if (unlocked) navigateTo(PANEL_DB_SECURITY);
+                    else Toast.makeText(this, R.string.label_unlock_db_first, Toast.LENGTH_SHORT).show();
                 }));
-        body.addView(navRow(VectorIconView.ICON_SHIELD, getString(R.string.set_security),
-                AppPrefs.isFlagSecure(this) ? "FLAG_SECURE • " + getString(R.string.set_auto_save) : getString(R.string.set_auto_save),
-                theme.accent, new View.OnClickListener() {
-                    @Override public void onClick(View v) { showPanel(PANEL_SECURITY, true, false); }
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_KEY,
+                getString(R.string.set_master_key),
+                unlocked ? getString(R.string.set_master_key_sub) : lockHint,
+                unlocked ? theme.warn : theme.textDim, v -> {
+                    if (unlocked) navigateTo(PANEL_DB_MASTER_KEY);
+                    else Toast.makeText(this, R.string.label_unlock_db_first, Toast.LENGTH_SHORT).show();
                 }));
-        body.addView(navRow(VectorIconView.ICON_LOCK, getString(R.string.set_about),
-                "LytsoVault 2.0.0", theme.textDim, new View.OnClickListener() {
-                    @Override public void onClick(View v) { showPanel(PANEL_ABOUT, true, false); }
+
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_other)));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_INFO,
+                getString(R.string.set_about), "LytsoVault v2.1.0", theme.textDim,
+                v -> navigateTo(PANEL_ABOUT)));
+    }
+
+    // ---------- APP SETTINGS (preferences_application.xml) ----------
+    private void buildAppPanel(LinearLayout body) {
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_general)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_allow_no_pw), "",
+                AppPrefs.isAllowNoPassword(this), v -> AppPrefs.setAllowNoPassword(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_del_entered_pw), "",
+                AppPrefs.isDeleteEnteredPassword(this), v -> AppPrefs.setDeleteEnteredPassword(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_auto_save), "",
+                AppPrefs.isAutoSave(this), v -> AppPrefs.setAutoSave(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_action_msgs), "",
+                AppPrefs.showActionMessages(this), v -> AppPrefs.setShowActionMessages(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_auto_focus_search), "",
+                AppPrefs.autoFocusSearch(this), v -> AppPrefs.setAutoFocusSearch(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_keep_screen_on), "",
+                AppPrefs.isKeepScreenOn(this), v -> { AppPrefs.setKeepScreenOn(this, v); recreateWithPanel(PANEL_APP); }));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_flag_secure), getString(R.string.pref_flag_secure_sub),
+                AppPrefs.isFlagSecure(this), v -> { AppPrefs.setFlagSecure(this, v); recreateWithPanel(PANEL_APP); }));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_readonly_default), "",
+                AppPrefs.isReadOnlyDefault(this), v -> AppPrefs.setReadOnlyDefault(this, v)));
+
+        final String[] langs = { "System", "English", "Português (BR)" };
+        final String[] langVals = { "system", "en", "pt-rBR" };
+        int curLang = 0;
+        for (int i = 0; i < langVals.length; i++) if (langVals[i].equals(AppPrefs.getLanguage(this))) curLang = i;
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_language), langs[curLang], 0,
+                v -> UiKit.choiceDialog(this, theme, getString(R.string.pref_language), langs,
+                        Arrays.asList(langVals).indexOf(AppPrefs.getLanguage(this)), idx -> {
+                            AppPrefs.setLanguage(this, langVals[idx]);
+                            recreateWithPanel(PANEL_APP);
+                        })));
+
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_user_verification)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_uv_enabled), getString(R.string.pref_uv_enabled_sub),
+                AppPrefs.isUserVerificationEnabled(this), v -> AppPrefs.setUserVerificationEnabled(this, v)));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_uv_grace),
+                UiKit.formatDuration(this, AppPrefs.getUserVerificationGraceSec(this)), 0,
+                v -> UiKit.durationDialog(this, theme, getString(R.string.pref_uv_grace),
+                        AppPrefs.getUserVerificationGraceSec(this), val -> {
+                            AppPrefs.setUserVerificationGraceSec(this, (int) val);
+                            refreshCurrentPanel();
+                        })));
+
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_lock)));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_lock_timeout),
+                UiKit.formatDuration(this, AppPrefs.getLockTimeoutSec(this)), 0,
+                v -> UiKit.durationDialog(this, theme, getString(R.string.pref_lock_timeout),
+                        AppPrefs.getLockTimeoutSec(this), val -> {
+                            AppPrefs.setLockTimeoutSec(this, (int) val);
+                            refreshCurrentPanel();
+                        })));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_lock_screen_off), "",
+                AppPrefs.isLockOnScreenOff(this), v -> AppPrefs.setLockOnScreenOff(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_lock_back_root), "",
+                AppPrefs.isLockOnBackRoot(this), v -> AppPrefs.setLockOnBackRoot(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_show_lock_btn), "",
+                AppPrefs.showLockButton(this), v -> AppPrefs.setShowLockButton(this, v)));
+
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_history)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_remember_db), "",
+                AppPrefs.rememberDbLocations(this), v -> AppPrefs.setRememberDbLocations(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_remember_kf), "",
+                AppPrefs.rememberKeyfileLocations(this), v -> AppPrefs.setRememberKeyfileLocations(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_remember_hw), "",
+                AppPrefs.rememberHardwareKey(this), v -> AppPrefs.setRememberHardwareKey(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_show_recents), "",
+                AppPrefs.showRecentFiles(this), v -> AppPrefs.setShowRecentFiles(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_hide_broken), "",
+                AppPrefs.hideBrokenLocations(this), v -> AppPrefs.setHideBrokenLocations(this, v)));
+
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_properties)));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_SAVE, getString(R.string.pref_export_props), "",
+                theme.accent, v -> {
+                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("application/json");
+                    i.putExtra(Intent.EXTRA_TITLE, "lytsovault-settings.json");
+                    startActivityForResult(i, REQ_EXPORT_PREFS);
+                }));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_FOLDER, getString(R.string.pref_import_props), "",
+                theme.secondary, v -> {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("application/json");
+                    startActivityForResult(i, REQ_IMPORT_PREFS);
                 }));
     }
 
-    private View navRow(int icon, String title, String sub, int iconColor, View.OnClickListener onClick) {
-        LinearLayout card = UiKit.card(this, theme, true);
-        LinearLayout row = UiKit.hbox(this);
-        VectorIconView iv = new VectorIconView(this, icon, iconColor);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(UiKit.dp(this, 22), UiKit.dp(this, 22));
-        lp.rightMargin = UiKit.dp(this, 12);
-        row.addView(iv, lp);
-        LinearLayout txt = UiKit.vbox(this);
-        txt.addView(UiKit.text(this, title, 15.5f, theme.text, true));
-        txt.addView(UiKit.mono(this, sub, 11f, theme.textDim, false));
-        row.addView(txt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        VectorIconView ch = new VectorIconView(this, VectorIconView.ICON_CHEVRON, theme.textDim);
-        row.addView(ch, new LinearLayout.LayoutParams(UiKit.dp(this, 16), UiKit.dp(this, 16)));
-        card.addView(row);
-        card.setOnClickListener(onClick);
-        card.setLayoutParams(UiKit.matchWrap(0, UiKit.dp(this, 10)));
-        return card;
+    // ---------- FORM FILLING (preferences_form_filling.xml) ----------
+    private void buildFormPanel(LinearLayout body) {
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_credential_provider)));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_SHIELD,
+                getString(R.string.set_autofill), getString(R.string.set_autofill_sub), theme.accent,
+                v -> navigateTo(PANEL_AUTOFILL)));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_KEY,
+                getString(R.string.set_passkeys), getString(R.string.set_passkeys_sub), theme.secondary,
+                v -> navigateTo(PANEL_PASSKEYS)));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_KEYBOARD,
+                getString(R.string.set_magikeyboard), getString(R.string.set_magikeyboard_sub), theme.accent,
+                v -> navigateTo(PANEL_KEYBOARD)));
+
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_filter)));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_blocklist_apps),
+                AppPrefs.getAppIdBlocklist(this).size() + " items", 0,
+                v -> UiKit.blocklistDialog(this, theme, getString(R.string.pref_blocklist_apps), "",
+                        AppPrefs.getAppIdBlocklist(this), set -> {
+                            AppPrefs.setAppIdBlocklist(this, set);
+                            refreshCurrentPanel();
+                        })));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_blocklist_domains),
+                AppPrefs.getWebDomainBlocklist(this).size() + " items", 0,
+                v -> UiKit.blocklistDialog(this, theme, getString(R.string.pref_blocklist_domains), "",
+                        AppPrefs.getWebDomainBlocklist(this), set -> {
+                            AppPrefs.setWebDomainBlocklist(this, set);
+                            refreshCurrentPanel();
+                        })));
+
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_general)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_subdomain_search), "",
+                AppPrefs.isSubdomainSearch(this), v -> AppPrefs.setSubdomainSearch(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_clip_otp_notif), "",
+                AppPrefs.isClipboardOtpNotif(this), v -> AppPrefs.setClipboardOtpNotif(this, v)));
+
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_clipboard)));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_clip_timeout),
+                UiKit.formatDuration(this, AppPrefs.getClipboardClearSec(this)), 0,
+                v -> UiKit.durationDialog(this, theme, getString(R.string.pref_clip_timeout),
+                        AppPrefs.getClipboardClearSec(this), val -> {
+                            AppPrefs.setClipboardClearSec(this, (int) val);
+                            refreshCurrentPanel();
+                        })));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_allow_copy_pw), "",
+                AppPrefs.isAllowCopyPassword(this), v -> AppPrefs.setAllowCopyPassword(this, v)));
     }
 
+    // ---------- AUTOFILL (preferences_autofill.xml) ----------
+    private void buildAutofillPanel(LinearLayout body) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_SETTINGS,
+                    getString(R.string.pref_open_autofill_sys), "", theme.accent, v -> {
+                        try {
+                            Intent i = new Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE);
+                            i.setData(Uri.parse("package:" + getPackageName()));
+                            startActivity(i);
+                        } catch (Throwable e) {
+                            Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_SHORT).show();
+                        }
+                    }));
+        }
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_af_suggestions), "",
+                AppPrefs.isAutofillEnabled(this), v -> AppPrefs.setAutofillEnabled(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_af_inline), "",
+                AppPrefs.isAutofillInline(this), v -> AppPrefs.setAutofillInline(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_af_close_db), "",
+                AppPrefs.isAutofillCloseDb(this), v -> AppPrefs.setAutofillCloseDb(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_af_manual), "",
+                AppPrefs.isAutofillManualSelection(this), v -> AppPrefs.setAutofillManualSelection(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_af_save_search), "",
+                AppPrefs.isAutofillSaveSearchInfo(this), v -> AppPrefs.setAutofillSaveSearchInfo(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_af_ask_save), "",
+                AppPrefs.isAutofillAskToSave(this), v -> AppPrefs.setAutofillAskToSave(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_af_share_kb), "",
+                AppPrefs.isAutofillShareMagikeyboard(this), v -> AppPrefs.setAutofillShareMagikeyboard(this, v)));
+    }
+
+    // ---------- MAGIKEYBOARD (preferences_keyboard.xml) ----------
+    private void buildKeyboardPanel(LinearLayout body) {
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_KEYBOARD,
+                getString(R.string.pref_kb_enable_sys), "", theme.accent, v -> {
+                    try { startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)); }
+                    catch (Throwable ignored) {}
+                }));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_REFRESH,
+                getString(R.string.pref_kb_picker), "", theme.secondary, v -> {
+                    InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null) imm.showInputMethodPicker();
+                }));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_kb_notif), "",
+                AppPrefs.isKbNotifEntry(this), v -> AppPrefs.setKbNotifEntry(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_kb_clear_close), "",
+                AppPrefs.isKbClearOnClose(this), v -> AppPrefs.setKbClearOnClose(this, v)));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_kb_timeout),
+                UiKit.formatDuration(this, AppPrefs.getKbEntryTimeoutSec(this)), 0,
+                v -> UiKit.durationDialog(this, theme, getString(R.string.pref_kb_timeout),
+                        AppPrefs.getKbEntryTimeoutSec(this), val -> {
+                            AppPrefs.setKbEntryTimeoutSec(this, (int) val);
+                            refreshCurrentPanel();
+                        })));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_kb_save_search), "",
+                AppPrefs.isKbSaveSearchInfo(this), v -> AppPrefs.setKbSaveSearchInfo(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_kb_auto_go), "",
+                AppPrefs.isKbAutoGo(this), v -> AppPrefs.setKbAutoGo(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_kb_vibrate), "",
+                AppPrefs.isKbVibrate(this), v -> AppPrefs.setKbVibrate(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_kb_sound), "",
+                AppPrefs.isKbSound(this), v -> AppPrefs.setKbSound(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_kb_auto_switch), "",
+                AppPrefs.isKbAutoSwitch(this), v -> AppPrefs.setKbAutoSwitch(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_kb_prev_creds), "",
+                AppPrefs.isKbPrevCreds(this), v -> AppPrefs.setKbPrevCreds(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_kb_prev_search), "",
+                AppPrefs.isKbPrevSearch(this), v -> AppPrefs.setKbPrevSearch(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_kb_prev_fill), "",
+                AppPrefs.isKbPrevFillIn(this), v -> AppPrefs.setKbPrevFillIn(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_kb_prev_lock), "",
+                AppPrefs.isKbPrevLock(this), v -> AppPrefs.setKbPrevLock(this, v)));
+    }
+
+    // ---------- PASSKEYS (preferences_passkeys.xml) ----------
+    private void buildPasskeysPanel(LinearLayout body) {
+        LinearLayout info = UiKit.card(this, theme, false);
+        info.addView(UiKit.text(this, getString(R.string.pref_pk_note), 12.5f, theme.textDim, false));
+        body.addView(info, UiKit.matchWrap(0, UiKit.dp(this, 10)));
+
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_pk_close_db), "",
+                AppPrefs.isPasskeysCloseDb(this), v -> AppPrefs.setPasskeysCloseDb(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_pk_auto_select), "",
+                AppPrefs.isPasskeysAutoSelect(this), v -> AppPrefs.setPasskeysAutoSelect(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_pk_uv_pref), "",
+                AppPrefs.isPasskeysUvPreferred(this), v -> AppPrefs.setPasskeysUvPreferred(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_pk_be), "",
+                AppPrefs.isPasskeysBackupEligibility(this), v -> AppPrefs.setPasskeysBackupEligibility(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_pk_bs), "",
+                AppPrefs.isPasskeysBackupState(this), v -> AppPrefs.setPasskeysBackupState(this, v)));
+    }
+
+    // ---------- DEVICE UNLOCK (preferences_device_unlock.xml) ----------
+    private void buildDeviceUnlockPanel(LinearLayout body) {
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_bio_unlock), "",
+                AppPrefs.isBioUnlockEnabled(this), v -> AppPrefs.setBioUnlockEnabled(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_dev_cred_unlock), "",
+                AppPrefs.isDeviceCredUnlockEnabled(this), v -> AppPrefs.setDeviceCredUnlockEnabled(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_bio_auto_open), "",
+                AppPrefs.isBioAutoOpenPrompt(this), v -> AppPrefs.setBioAutoOpenPrompt(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_temp_unlock), "",
+                AppPrefs.isTempDeviceUnlock(this), v -> AppPrefs.setTempDeviceUnlock(this, v)));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_temp_unlock_timeout),
+                UiKit.formatDuration(this, AppPrefs.getTempDeviceUnlockTimeoutSec(this)), 0,
+                v -> UiKit.durationDialog(this, theme, getString(R.string.pref_temp_unlock_timeout),
+                        AppPrefs.getTempDeviceUnlockTimeoutSec(this), val -> {
+                            AppPrefs.setTempDeviceUnlockTimeoutSec(this, (int) val);
+                            refreshCurrentPanel();
+                        })));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_TRASH,
+                getString(R.string.pref_bio_delete_all), "", theme.danger, v -> {
+                    UiKit.dialog(this, theme).setMessage(R.string.pref_bio_delete_confirm)
+                            .setPositiveButton(R.string.btn_delete, (d, w) -> {
+                                BiometricHelper.clearAll(this);
+                                Toast.makeText(this, R.string.pref_bio_deleted, Toast.LENGTH_SHORT).show();
+                            }).setNegativeButton(R.string.btn_cancel, null).show();
+                }));
+    }
+
+    // ---------- APPEARANCE (preferences_appearance.xml) ----------
     private void buildAppearancePanel(LinearLayout body) {
-        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.set_theme)));
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_theme)));
         for (int i = 0; i < VaultTheme.THEME_NAME_RES.length; i++) {
             final int idx = i;
             boolean sel = AppPrefs.getThemeIndex(this) == i;
-            LinearLayout card = UiKit.card(this, theme, true);
-            LinearLayout row = UiKit.hbox(this);
-            row.addView(UiKit.text(this, getString(VaultTheme.THEME_NAME_RES[i]), 14.5f,
-                    sel ? theme.accent : theme.text, sel),
-                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            if (sel) {
-                row.addView(new VectorIconView(this, VectorIconView.ICON_CHECK, theme.accent),
-                        new LinearLayout.LayoutParams(UiKit.dp(this, 20), UiKit.dp(this, 20)));
+            body.addView(UiKit.actionRow(this, theme, sel ? VectorIconView.ICON_CHECK : VectorIconView.ICON_PALETTE,
+                    getString(VaultTheme.THEME_NAME_RES[i]), sel ? "ACTIVE" : "", sel ? theme.accent : theme.textDim,
+                    v -> { AppPrefs.setThemeIndex(this, idx); recreateWithPanel(PANEL_APPEARANCE); }));
+        }
+        String[] brightOpts = { "Follow System", "Dark", "Light" };
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_brightness),
+                brightOpts[AppPrefs.getBrightness(this) % 3], 0,
+                v -> UiKit.choiceDialog(this, theme, getString(R.string.pref_brightness), brightOpts,
+                        AppPrefs.getBrightness(this), idx -> {
+                            AppPrefs.setBrightness(this, idx);
+                            recreateWithPanel(PANEL_APPEARANCE);
+                        })));
+
+        String[] sizeOpts = { "Small", "Medium", "Large" };
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_list_size),
+                sizeOpts[AppPrefs.getListTextSize(this) % 3], 0,
+                v -> UiKit.choiceDialog(this, theme, getString(R.string.pref_list_size), sizeOpts,
+                        AppPrefs.getListTextSize(this), idx -> {
+                            AppPrefs.setListTextSize(this, idx);
+                            refreshCurrentPanel();
+                        })));
+
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_show_colors), "",
+                AppPrefs.showEntryColors(this), v -> AppPrefs.setShowEntryColors(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_colorize_pw), "",
+                AppPrefs.colorizePassword(this), v -> AppPrefs.setColorizePassword(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_hide_expired), "",
+                AppPrefs.hideExpired(this), v -> AppPrefs.setHideExpired(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_hide_templates), "",
+                AppPrefs.hideTemplates(this), v -> AppPrefs.setHideTemplates(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_show_user_list), "",
+                AppPrefs.showUsernameInList(this), v -> AppPrefs.setShowUsernameInList(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_show_group_count), "",
+                AppPrefs.showGroupEntryCount(this), v -> AppPrefs.setShowGroupEntryCount(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_recursive_count), "",
+                AppPrefs.recursiveEntryCount(this), v -> AppPrefs.setRecursiveEntryCount(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_show_tags), "",
+                AppPrefs.showTags(this), v -> AppPrefs.setShowTags(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_show_otp_list), "",
+                AppPrefs.showOtpInList(this), v -> AppPrefs.setShowOtpInList(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_show_uuid), "",
+                AppPrefs.showUuid(this), v -> AppPrefs.setShowUuid(this, v)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_mono_fields), "",
+                AppPrefs.isMonospaceFields(this), v -> AppPrefs.setMonospaceFields(this, v)));
+    }
+
+    // ---------- DATABASE SETTINGS (preferences_database.xml) ----------
+    private void buildDatabasePanel(LinearLayout body) {
+        final KdbxDatabase db = VaultSession.database;
+        if (db == null) { body.addView(UiKit.text(this, getString(R.string.label_unlock_db_first), 14, theme.textDim, false)); return; }
+
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_general)));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_EDIT, getString(R.string.label_db_name),
+                db.getDatabaseName(), theme.accent, v -> UiKit.textDialog(this, theme, getString(R.string.label_db_name),
+                        db.getDatabaseName(), false, false, val -> {
+                            db.setDatabaseName(val);
+                            saveDbAndRefresh();
+                        })));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_db_desc),
+                db.getDatabaseDescription(), 0, v -> UiKit.textDialog(this, theme, getString(R.string.pref_db_desc),
+                        db.getDatabaseDescription(), true, false, val -> {
+                            db.setDatabaseDescription(val);
+                            saveDbAndRefresh();
+                        })));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_db_def_user),
+                db.getDefaultUsername(), 0, v -> UiKit.textDialog(this, theme, getString(R.string.pref_db_def_user),
+                        db.getDefaultUsername(), false, false, val -> {
+                            db.setDefaultUsername(val);
+                            saveDbAndRefresh();
+                        })));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_PALETTE, getString(R.string.pref_db_color),
+                db.getColorHex().isEmpty() ? getString(R.string.cs_not_set) : db.getColorHex(), theme.secondary,
+                v -> ColorPickerDialog.show(this, theme, getString(R.string.pref_db_color), db.getColorHex(), hex -> {
+                    db.setColorHex(hex);
+                    saveDbAndRefresh();
+                })));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_SAVE, getString(R.string.pref_save_as_rename),
+                VaultSession.vaultLabel, theme.accent, v -> {
+                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("application/octet-stream");
+                    i.putExtra(Intent.EXTRA_TITLE, VaultSession.vaultLabel.isEmpty() ? "vault.kdbx" : VaultSession.vaultLabel);
+                    startActivityForResult(i, REQ_SAVE_AS);
+                }));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_MERGE, getString(R.string.menu_merge), "", theme.secondary,
+                v -> {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    startActivityForResult(i, REQ_MERGE);
+                }));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_db_version),
+                "KDBX " + db.versionLabel() + (db.isKdbx4() ? "" : " (Tap to upgrade → 4.1)"), 0, v -> {
+                    if (!db.isKdbx4()) {
+                        UiKit.dialog(this, theme).setMessage(R.string.pref_upgrade_kdbx_confirm)
+                                .setPositiveButton(R.string.btn_save, (d, w) -> {
+                                    db.upgradeToKdbx41();
+                                    saveDbAndRefresh();
+                                }).setNegativeButton(R.string.btn_cancel, null).show();
+                    }
+                }));
+
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_data)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_db_compression), "GZip",
+                db.isCompressed(), v -> { db.setCompressed(v); saveDbAndRefresh(); }));
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_TRASH, getString(R.string.pref_db_remove_unlinked),
+                db.innerBinaries.size() + " binaries", theme.warn, v -> {
+                    int n = db.removeUnlinkedBinaries();
+                    Toast.makeText(this, getString(R.string.pref_removed_unlinked, n), Toast.LENGTH_SHORT).show();
+                    if (n > 0) saveDbAndRefresh();
+                }));
+
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_recycle_bin)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_recycle_enable), "",
+                db.isRecycleBinEnabled(), v -> { db.setRecycleBinEnabled(v); saveDbAndRefresh(); }));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_recycle_group),
+                groupNameOrNone(db, db.getRecycleBinUuidRaw()), 0,
+                v -> pickMetaGroup(db, g -> { db.setRecycleBinUuid(g.childText("UUID", "")); saveDbAndRefresh(); })));
+
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_templates)));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_templates_enable), "",
+                db.isTemplatesEnabled(), v -> {
+                    if (v) db.ensureTemplatesGroup();
+                    else db.setTemplatesGroupUuid("");
+                    saveDbAndRefresh();
+                }));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_templates_group),
+                groupNameOrNone(db, db.getTemplatesGroupUuid()), 0,
+                v -> pickMetaGroup(db, g -> { db.setTemplatesGroupUuid(g.childText("UUID", "")); saveDbAndRefresh(); })));
+
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_entry_history)));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_history_max_items),
+                String.valueOf(db.getHistoryMaxItems()), 0,
+                v -> UiKit.numberDialog(this, theme, getString(R.string.pref_history_max_items), "10",
+                        db.getHistoryMaxItems(), n -> { db.setHistoryMaxItems((int) n); saveDbAndRefresh(); })));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_history_max_size),
+                (db.getHistoryMaxSizeBytes() / 1024) + " KB", 0,
+                v -> UiKit.numberDialog(this, theme, getString(R.string.pref_history_max_size) + " (KB)", "6144",
+                        db.getHistoryMaxSizeBytes() / 1024, n -> { db.setHistoryMaxSizeBytes(n * 1024L); saveDbAndRefresh(); })));
+    }
+
+    // ---------- DATABASE SECURITY (preferences_database_security.xml) ----------
+    private void buildDbSecurityPanel(LinearLayout body) {
+        final KdbxDatabase db = VaultSession.database;
+        if (db == null) { body.addView(UiKit.text(this, getString(R.string.label_unlock_db_first), 14, theme.textDim, false)); return; }
+
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_cipher)));
+        String[] ciphers = { "AES-256-CBC", "ChaCha20", "Twofish-256" };
+        int cSel = Arrays.equals(db.cipherId, KdbxConstants.CIPHER_CHACHA20) ? 1
+                : (Arrays.equals(db.cipherId, KdbxConstants.CIPHER_TWOFISH) ? 2 : 0);
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_SHIELD,
+                getString(R.string.label_cipher), ciphers[cSel], theme.accent,
+                v -> UiKit.choiceDialog(this, theme, getString(R.string.label_cipher), ciphers, cSel, idx -> {
+                    byte[] id = idx == 1 ? KdbxConstants.CIPHER_CHACHA20
+                            : (idx == 2 ? KdbxConstants.CIPHER_TWOFISH : KdbxConstants.CIPHER_AES);
+                    db.setCipher(id);
+                    saveDbAndRefresh();
+                })));
+
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_kdf)));
+        String[] kdfs = { "AES-KDF", "Argon2d", "Argon2id (Recommended)" };
+        KdbxDatabase.KdfType curKdf = db.getKdfType();
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_KEY,
+                getString(R.string.label_kdf), kdfs[curKdf.ordinal()], theme.secondary,
+                v -> UiKit.choiceDialog(this, theme, getString(R.string.label_kdf), kdfs, curKdf.ordinal(), idx -> {
+                    db.setKdfType(KdbxDatabase.KdfType.values()[idx]);
+                    saveDbAndRefresh();
+                })));
+
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.label_kdf_rounds),
+                String.valueOf(db.getKdfRounds()), 0,
+                v -> UiKit.numberDialog(this, theme, getString(R.string.label_kdf_rounds), "",
+                        db.getKdfRounds(), n -> { db.setKdfRounds(n); saveDbAndRefresh(); })));
+
+        if (curKdf != KdbxDatabase.KdfType.AES_KDF) {
+            long mb = db.getKdfMemoryBytes() / (1024L * 1024L);
+            body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.label_kdf_memory_mb),
+                    mb + " MiB", 0,
+                    v -> UiKit.numberDialog(this, theme, getString(R.string.label_kdf_memory_mb), "32",
+                            mb, n -> { db.setKdfMemoryBytes(n * 1024L * 1024L); saveDbAndRefresh(); })));
+            body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.label_kdf_parallelism),
+                    String.valueOf(db.getKdfParallelism()), 0,
+                    v -> UiKit.numberDialog(this, theme, getString(R.string.label_kdf_parallelism), "2",
+                            db.getKdfParallelism(), n -> { db.setKdfParallelism((int) n); saveDbAndRefresh(); })));
+        }
+
+        Button btnBench = UiKit.primaryBtn(this, theme, getString(R.string.btn_kdf_benchmark));
+        btnBench.setOnClickListener(v -> runBenchmark(db));
+        body.addView(btnBench, UiKit.matchWrap(UiKit.dp(this, 10), 0));
+    }
+
+    private void runBenchmark(final KdbxDatabase db) {
+        overlay.show(getString(R.string.btn_kdf_benchmark), db.kdfLabel());
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    final KdbxDatabase.BenchmarkResult r = db.benchmarkKdf(1000L);
+                    runOnUiThread(() -> {
+                        overlay.hide();
+                        String msg = db.kdfLabel() + " (" + r.elapsedMs + " ms probe)\n"
+                                + getString(R.string.label_kdf_rounds) + ": " + r.rounds
+                                + (r.memoryBytes > 0 ? "\nMemory: " + (r.memoryBytes / (1024 * 1024)) + " MiB\nParallelism: " + r.parallelism : "");
+                        UiKit.dialog(SettingsActivity.this, theme).setTitle(R.string.btn_kdf_benchmark)
+                                .setMessage(msg)
+                                .setPositiveButton(R.string.btn_apply, (d, w) -> {
+                                    db.setKdfRounds(r.rounds);
+                                    if (r.memoryBytes > 0) {
+                                        db.setKdfMemoryBytes(r.memoryBytes);
+                                        db.setKdfParallelism(r.parallelism);
+                                    }
+                                    saveDbAndRefresh();
+                                }).setNegativeButton(R.string.btn_cancel, null).show();
+                    });
+                } catch (final Exception e) {
+                    runOnUiThread(() -> {
+                        overlay.hide();
+                        Toast.makeText(SettingsActivity.this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
+                    });
+                }
             }
-            card.addView(row);
-            card.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    AppPrefs.setThemeIndex(SettingsActivity.this, idx);
-                    recreateWithPanel(PANEL_APPEARANCE);
-                }
-            });
-            body.addView(card, UiKit.matchWrap(0, UiKit.dp(this, 8)));
-        }
-
-        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.set_brightness)));
-        int[] bLabels = { R.string.set_bright_system, R.string.set_bright_dark, R.string.set_bright_light };
-        for (int i = 0; i < bLabels.length; i++) {
-            final int b = i;
-            boolean sel = AppPrefs.getBrightness(this) == i;
-            LinearLayout card = UiKit.card(this, theme, true);
-            LinearLayout row = UiKit.hbox(this);
-            row.addView(UiKit.text(this, getString(bLabels[i]), 14.5f, sel ? theme.accent : theme.text, sel),
-                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            if (sel) row.addView(new VectorIconView(this, VectorIconView.ICON_CHECK, theme.accent),
-                    new LinearLayout.LayoutParams(UiKit.dp(this, 20), UiKit.dp(this, 20)));
-            card.addView(row);
-            card.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    AppPrefs.setBrightness(SettingsActivity.this, b);
-                    recreateWithPanel(PANEL_APPEARANCE);
-                }
-            });
-            body.addView(card, UiKit.matchWrap(0, UiKit.dp(this, 8)));
-        }
+        }).start();
     }
 
-    private void buildSecurityPanel(LinearLayout body) {
-        body.addView(switchCard(getString(R.string.set_auto_save), AppPrefs.isAutoSave(this),
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override public void onCheckedChanged(CompoundButton b, boolean v) { AppPrefs.setAutoSave(SettingsActivity.this, v); }
-                }));
-        body.addView(switchCard(getString(R.string.set_flag_secure), AppPrefs.isFlagSecure(this),
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override public void onCheckedChanged(CompoundButton b, boolean v) {
-                        AppPrefs.setFlagSecure(SettingsActivity.this, v);
-                        VaultTheme.apply(SettingsActivity.this);
-                    }
-                }));
+    // ---------- MASTER KEY (preferences_database_master_key.xml) ----------
+    private void buildMasterKeyPanel(LinearLayout body) {
+        final KdbxDatabase db = VaultSession.database;
+        if (db == null) { body.addView(UiKit.text(this, getString(R.string.label_unlock_db_first), 14, theme.textDim, false)); return; }
 
-        final int[] lockOpts = { 60, 300, 900, 1800, 0 };
-        final String[] lockLabels = {
-            getString(R.string.set_minutes, 1), getString(R.string.set_minutes, 5),
-            getString(R.string.set_minutes, 15), getString(R.string.set_minutes, 30), getString(R.string.set_never)
-        };
-        body.addView(choiceCard(getString(R.string.set_lock_timeout),
-                formatSeconds(AppPrefs.getLockTimeoutSec(this)), lockLabels, new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) {
-                        AppPrefs.setLockTimeoutSec(SettingsActivity.this, lockOpts[w]);
-                        showPanel(PANEL_SECURITY, false, false);
-                    }
-                }));
+        Button btnChange = UiKit.primaryBtn(this, theme, getString(R.string.btn_change_master_key));
+        btnChange.setOnClickListener(v -> showChangeMasterKeyDialog());
+        body.addView(btnChange, UiKit.matchWrap(0, UiKit.dp(this, 12)));
 
-        final int[] clipOpts = { 15, 30, 60, 120, 0 };
-        final String[] clipLabels = {
-            getString(R.string.set_seconds, 15), getString(R.string.set_seconds, 30),
-            getString(R.string.set_seconds, 60), getString(R.string.set_minutes, 2), getString(R.string.set_never)
-        };
-        body.addView(choiceCard(getString(R.string.set_clip_timeout),
-                formatSeconds(AppPrefs.getClipboardClearSec(this)), clipLabels, new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) {
-                        AppPrefs.setClipboardClearSec(SettingsActivity.this, clipOpts[w]);
-                        showPanel(PANEL_SECURITY, false, false);
-                    }
-                }));
+        Button btnKf = UiKit.secondaryBtn(this, theme,
+                pendingNewKeyfile != null ? getString(R.string.label_keyfile_selected, "pending") : getString(R.string.btn_pick_new_keyfile));
+        btnKf.setOnClickListener(v -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            startActivityForResult(i, REQ_NEW_KEYFILE);
+        });
+        body.addView(btnKf, UiKit.matchWrap(0, UiKit.dp(this, 12)));
+
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.set_master_key)));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_mk_rec),
+                String.valueOf(db.getMasterKeyChangeRec()), 0, null));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_mk_force),
+                String.valueOf(db.getMasterKeyChangeForce()), 0, null));
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_mk_force_once),
+                String.valueOf(db.isMasterKeyChangeForceOnce()), 0, null));
     }
 
+    private void showChangeMasterKeyDialog() {
+        LinearLayout wrap = UiKit.vbox(this);
+        int p = UiKit.dp(this, 18);
+        wrap.setPadding(p, UiKit.dp(this, 10), p, 0);
+        final EditText etCur = UiKit.input(this, theme, getString(R.string.hint_current_password), true);
+        etCur.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        final EditText etNew = UiKit.input(this, theme, getString(R.string.hint_new_password), true);
+        etNew.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        final EditText etNew2 = UiKit.input(this, theme, getString(R.string.hint_confirm_password), true);
+        etNew2.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        wrap.addView(etCur, UiKit.matchWrap(0, UiKit.dp(this, 8)));
+        wrap.addView(etNew, UiKit.matchWrap(0, UiKit.dp(this, 8)));
+        wrap.addView(etNew2);
+
+        UiKit.dialog(this, theme).setTitle(R.string.btn_change_master_key).setView(wrap)
+                .setPositiveButton(R.string.btn_save, (d, w) -> {
+                    byte[] cur = Bytes.utf8(etCur.getText().toString());
+                    boolean ok = VaultSession.matchesCurrentCredentials(cur, VaultSession.keyfileCopy());
+                    Bytes.wipe(cur);
+                    if (!ok) {
+                        Toast.makeText(this, R.string.label_uv_wrong_password, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    String n1 = etNew.getText().toString();
+                    String n2 = etNew2.getText().toString();
+                    if (!n1.equals(n2)) {
+                        Toast.makeText(this, R.string.label_pw_mismatch, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (n1.isEmpty() && pendingNewKeyfile == null && !AppPrefs.isAllowNoPassword(this)) {
+                        Toast.makeText(this, R.string.label_pw_empty_blocked, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    byte[] newPw = Bytes.utf8(n1);
+                    VaultSession.setCredentials(newPw, pendingNewKeyfile);
+                    Bytes.wipe(newPw);
+                    pendingNewKeyfile = null;
+                    saveDbAndRefresh();
+                }).setNegativeButton(R.string.btn_cancel, null).show();
+    }
+
+    private void saveDbAndRefresh() {
+        if (VaultSession.readOnly) {
+            Toast.makeText(this, R.string.label_readonly_warn, Toast.LENGTH_SHORT).show();
+            refreshCurrentPanel();
+            return;
+        }
+        overlay.show(getString(R.string.label_saving), VaultSession.vaultLabel);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    VaultSession.saveActive(SettingsActivity.this);
+                    runOnUiThread(() -> {
+                        overlay.hide();
+                        Toast.makeText(SettingsActivity.this, R.string.label_saved, Toast.LENGTH_SHORT).show();
+                        refreshCurrentPanel();
+                    });
+                } catch (final Exception e) {
+                    runOnUiThread(() -> {
+                        overlay.hide();
+                        Toast.makeText(SettingsActivity.this,
+                                getString(R.string.label_save_failed, e.getMessage()), Toast.LENGTH_LONG).show();
+                        refreshCurrentPanel();
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private String groupNameOrNone(KdbxDatabase db, String uuid) {
+        if (uuid == null || uuid.isEmpty() || KdbxDatabase.isZeroUuid(uuid)) return getString(R.string.cs_none);
+        XmlNode g = db.findGroupByUuid(uuid);
+        return g != null ? g.childText("Name", "Group") : getString(R.string.cs_none);
+    }
+
+    private interface GroupCb { void onPick(XmlNode g); }
+    private void pickMetaGroup(KdbxDatabase db, final GroupCb cb) {
+        final List<XmlNode> groups = db.getAllGroups();
+        String[] names = new String[groups.size()];
+        for (int i = 0; i < groups.size(); i++) names[i] = groups.get(i).childText("Name", "Group");
+        UiKit.dialog(this, theme).setTitle(R.string.title_pick_group).setItems(names,
+                (d, w) -> cb.onPick(groups.get(w))).show();
+    }
+
+    // ---------- ABOUT ----------
     private void buildAboutPanel(LinearLayout body) {
         LinearLayout card = UiKit.card(this, theme, false);
-        card.addView(UiKit.text(this, getString(R.string.set_about_body, "2.0.0"), 14f, theme.text, false));
-        body.addView(card, UiKit.matchWrap(0, 0));
+        card.addView(UiKit.text(this, "LytsoVault v2.1.0", 20, theme.text, true));
+        card.addView(UiKit.mono(this, "Pure Classic Native Android SDK • Zero Runtime Bloat", 11.5f, theme.accent, true),
+                UiKit.matchWrap(UiKit.dp(this, 4), UiKit.dp(this, 10)));
+        card.addView(UiKit.text(this, getString(R.string.about_body), 13.5f, theme.textDim, false));
+        body.addView(card);
+        body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_INFO, "GitHub",
+                "https://github.com/Lytso/LytsoVault", theme.accent, v -> {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Lytso/LytsoVault"))); }
+                    catch (Throwable ignored) {}
+                }));
     }
 
+    // ---------- CLOUD SYNC (preserved verbatim with all 5 safety locks) ----------
     private void buildCloudPanel(LinearLayout body) {
         final SyncModels.VaultSyncConfig cfg = cs.getOrCreatePrimaryConfig();
         final File local = cs.managedVaultFile(cfg);
@@ -334,347 +925,194 @@ public final class SettingsActivity extends Activity {
                 UiKit.matchWrap(UiKit.dp(this, 6), 0));
         body.addView(status, UiKit.matchWrap(0, UiKit.dp(this, 10)));
 
-        // Action buttons
         LinearLayout actions = UiKit.hbox(this);
         Button btnSync = UiKit.primaryBtn(this, theme, getString(R.string.btn_sync_now));
         LinearLayout.LayoutParams a1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         a1.rightMargin = UiKit.dp(this, 8);
-        btnSync.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { runSync(cfg); }
-        });
+        btnSync.setOnClickListener(v -> runSync(cfg));
         Button btnImp = UiKit.secondaryBtn(this, theme, getString(R.string.btn_import_vault));
-        btnImp.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("*/*");
-                startActivityForResult(i, REQ_IMPORT_KDBX);
-            }
+        btnImp.setOnClickListener(v -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            startActivityForResult(i, REQ_IMPORT_KDBX);
         });
         actions.addView(btnSync, a1);
         actions.addView(btnImp, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         body.addView(actions, UiKit.matchWrap(0, UiKit.dp(this, 8)));
 
         Button btnSnaps = UiKit.secondaryBtn(this, theme, getString(R.string.cs_snaps_btn, snapCount));
-        btnSnaps.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showSnapshots(cfg); }
-        });
+        btnSnaps.setOnClickListener(v -> showSnapshots(cfg));
         body.addView(btnSnaps, UiKit.matchWrap(0, UiKit.dp(this, 8)));
 
         if (conflicts.length > 0) {
             Button btnConf = UiKit.secondaryBtn(this, theme, getString(R.string.cs_conflicts_btn, conflicts.length));
             btnConf.setTextColor(theme.warn);
-            btnConf.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { showConflicts(conflicts); }
-            });
+            btnConf.setOnClickListener(v -> showConflicts(conflicts));
             body.addView(btnConf, UiKit.matchWrap(0, UiKit.dp(this, 8)));
         }
-
         if (cfg.syncState == SyncModels.SyncState.REMOTE_MISSING) {
             Button btnRe = UiKit.primaryBtn(this, theme, getString(R.string.btn_reupload));
-            btnRe.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { confirmReupload(cfg); }
-            });
+            btnRe.setOnClickListener(v -> confirmReupload(cfg));
             body.addView(btnRe, UiKit.matchWrap(0, UiKit.dp(this, 8)));
         }
 
-        // Provider setup
         body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cs_cat_provider)));
         final String[] provLabels = { "S3 / Cloudflare R2 / MinIO", "WebDAV (Nextcloud / NAS)", "Google Drive (drive.file)" };
-        body.addView(choiceCard(getString(R.string.cs_provider), provLabels[cfg.provider.ordinal()], provLabels,
-                new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) {
-                        cfg.provider = SyncModels.ProviderType.values()[w];
-                        cs.configStore.updateConfig(cfg);
-                        showPanel(PANEL_CLOUD, false, false);
-                    }
-                }));
-        body.addView(textFieldCard(getString(R.string.cs_label), cfg.displayName, false, new TextCommit() {
-            @Override public void onCommit(String val) { cfg.displayName = val.isEmpty() ? "Primary" : val; cs.configStore.updateConfig(cfg); }
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.cs_provider), provLabels[cfg.provider.ordinal()], 0,
+                v -> UiKit.choiceDialog(this, theme, getString(R.string.cs_provider), provLabels, cfg.provider.ordinal(), w -> {
+                    cfg.provider = SyncModels.ProviderType.values()[w];
+                    cs.configStore.updateConfig(cfg);
+                    refreshCurrentPanel();
+                })));
+        body.addView(cloudText(getString(R.string.cs_label), cfg.displayName, false, val -> {
+            cfg.displayName = val.isEmpty() ? "Primary" : val; cs.configStore.updateConfig(cfg);
         }));
-        body.addView(textFieldCard(getString(R.string.cs_remote_path), cfg.remotePath, false, new TextCommit() {
-            @Override public void onCommit(String val) { cfg.remotePath = val.isEmpty() ? "vault.kdbx" : val; cs.configStore.updateConfig(cfg); }
+        body.addView(cloudText(getString(R.string.cs_remote_path), cfg.remotePath, false, val -> {
+            cfg.remotePath = val.isEmpty() ? "vault.kdbx" : val; cs.configStore.updateConfig(cfg);
         }));
 
         if (cfg.provider == SyncModels.ProviderType.S3_COMPATIBLE) {
             final SyncModels.S3Preset[] presets = SyncModels.S3Preset.values();
             final String[] pNames = new String[presets.length];
             for (int i = 0; i < presets.length; i++) pNames[i] = presets[i].displayName;
-            body.addView(choiceCard(getString(R.string.cs_s3_preset), cfg.s3Preset.displayName, pNames,
-                    new DialogInterface.OnClickListener() {
-                        @Override public void onClick(DialogInterface d, int w) {
-                            cfg.s3Preset = presets[w];
-                            cfg.s3Region = presets[w].defaultRegion;
-                            cfg.s3ForcePathStyle = presets[w].defaultForcePathStyle;
-                            cs.configStore.updateConfig(cfg);
-                            showPanel(PANEL_CLOUD, false, false);
-                        }
-                    }));
-            body.addView(textFieldCard(getString(R.string.cs_s3_endpoint), cfg.s3Endpoint, false, new TextCommit() {
-                @Override public void onCommit(String v) { cfg.s3Endpoint = v; cs.configStore.updateConfig(cfg); }
-            }));
-            body.addView(textFieldCard(getString(R.string.cs_s3_region), cfg.s3Region, false, new TextCommit() {
-                @Override public void onCommit(String v) { cfg.s3Region = v.isEmpty() ? cfg.s3Preset.defaultRegion : v; cs.configStore.updateConfig(cfg); }
-            }));
-            body.addView(textFieldCard(getString(R.string.cs_s3_bucket), cfg.s3Bucket, false, new TextCommit() {
-                @Override public void onCommit(String v) { cfg.s3Bucket = v; cs.configStore.updateConfig(cfg); }
-            }));
-            body.addView(textFieldCard(getString(R.string.cs_s3_access),
-                    cs.secretStore.getSecret(cfg.vaultId, VaultSecretStore.KEY_S3_ACCESS_KEY), false, new TextCommit() {
-                        @Override public void onCommit(String v) { cs.secretStore.putSecret(cfg.vaultId, VaultSecretStore.KEY_S3_ACCESS_KEY, v); }
-                    }));
-            body.addView(textFieldCard(getString(R.string.cs_s3_secret),
-                    cs.secretStore.getSecret(cfg.vaultId, VaultSecretStore.KEY_S3_SECRET_KEY), true, new TextCommit() {
-                        @Override public void onCommit(String v) { cs.secretStore.putSecret(cfg.vaultId, VaultSecretStore.KEY_S3_SECRET_KEY, v); }
-                    }));
-            body.addView(switchCard(getString(R.string.cs_s3_path_style), cfg.s3ForcePathStyle,
-                    new CompoundButton.OnCheckedChangeListener() {
-                        @Override public void onCheckedChanged(CompoundButton b, boolean v) {
-                            cfg.s3ForcePathStyle = v;
-                            cs.configStore.updateConfig(cfg);
-                        }
-                    }));
+            body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.cs_s3_preset), cfg.s3Preset.displayName, 0,
+                    v -> UiKit.choiceDialog(this, theme, getString(R.string.cs_s3_preset), pNames, cfg.s3Preset.ordinal(), w -> {
+                        cfg.s3Preset = presets[w];
+                        cfg.s3Region = presets[w].defaultRegion;
+                        cfg.s3ForcePathStyle = presets[w].defaultForcePathStyle;
+                        cs.configStore.updateConfig(cfg);
+                        refreshCurrentPanel();
+                    })));
+            body.addView(cloudText(getString(R.string.cs_s3_endpoint), cfg.s3Endpoint, false, v -> { cfg.s3Endpoint = v; cs.configStore.updateConfig(cfg); }));
+            body.addView(cloudText(getString(R.string.cs_s3_region), cfg.s3Region, false, v -> { cfg.s3Region = v.isEmpty() ? cfg.s3Preset.defaultRegion : v; cs.configStore.updateConfig(cfg); }));
+            body.addView(cloudText(getString(R.string.cs_s3_bucket), cfg.s3Bucket, false, v -> { cfg.s3Bucket = v; cs.configStore.updateConfig(cfg); }));
+            body.addView(cloudText(getString(R.string.cs_s3_access), cs.secretStore.getSecret(cfg.vaultId, VaultSecretStore.KEY_S3_ACCESS_KEY), false, v -> cs.secretStore.putSecret(cfg.vaultId, VaultSecretStore.KEY_S3_ACCESS_KEY, v)));
+            body.addView(cloudText(getString(R.string.cs_s3_secret), cs.secretStore.getSecret(cfg.vaultId, VaultSecretStore.KEY_S3_SECRET_KEY), true, v -> cs.secretStore.putSecret(cfg.vaultId, VaultSecretStore.KEY_S3_SECRET_KEY, v)));
+            body.addView(UiKit.switchRow(this, theme, getString(R.string.cs_s3_path_style), "", cfg.s3ForcePathStyle,
+                    v -> { cfg.s3ForcePathStyle = v; cs.configStore.updateConfig(cfg); }));
             Button btnVer = UiKit.secondaryBtn(this, theme, getString(R.string.btn_check_versioning));
-            btnVer.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { checkVersioning(cfg); }
-            });
+            btnVer.setOnClickListener(v -> checkVersioning(cfg));
             body.addView(btnVer, UiKit.matchWrap(0, UiKit.dp(this, 6)));
-            if (lastVersioningMsg != null) {
-                body.addView(UiKit.mono(this, lastVersioningMsg, 11f, theme.accent, false),
-                        UiKit.matchWrap(0, UiKit.dp(this, 8)));
-            }
+            if (lastVersioningMsg != null) body.addView(UiKit.mono(this, lastVersioningMsg, 11f, theme.accent, false));
         } else if (cfg.provider == SyncModels.ProviderType.WEBDAV) {
-            body.addView(textFieldCard(getString(R.string.cs_dav_url), cfg.webdavBaseUrl, false, new TextCommit() {
-                @Override public void onCommit(String v) { cfg.webdavBaseUrl = v; cs.configStore.updateConfig(cfg); }
-            }));
-            body.addView(textFieldCard(getString(R.string.cs_dav_user),
-                    cs.secretStore.getSecret(cfg.vaultId, VaultSecretStore.KEY_WEBDAV_USER), false, new TextCommit() {
-                        @Override public void onCommit(String v) { cs.secretStore.putSecret(cfg.vaultId, VaultSecretStore.KEY_WEBDAV_USER, v); }
-                    }));
-            body.addView(textFieldCard(getString(R.string.cs_dav_pass),
-                    cs.secretStore.getSecret(cfg.vaultId, VaultSecretStore.KEY_WEBDAV_PASSWORD), true, new TextCommit() {
-                        @Override public void onCommit(String v) { cs.secretStore.putSecret(cfg.vaultId, VaultSecretStore.KEY_WEBDAV_PASSWORD, v); }
-                    }));
+            body.addView(cloudText(getString(R.string.cs_dav_url), cfg.webdavBaseUrl, false, v -> { cfg.webdavBaseUrl = v; cs.configStore.updateConfig(cfg); }));
+            body.addView(cloudText(getString(R.string.cs_dav_user), cs.secretStore.getSecret(cfg.vaultId, VaultSecretStore.KEY_WEBDAV_USER), false, v -> cs.secretStore.putSecret(cfg.vaultId, VaultSecretStore.KEY_WEBDAV_USER, v)));
+            body.addView(cloudText(getString(R.string.cs_dav_pass), cs.secretStore.getSecret(cfg.vaultId, VaultSecretStore.KEY_WEBDAV_PASSWORD), true, v -> cs.secretStore.putSecret(cfg.vaultId, VaultSecretStore.KEY_WEBDAV_PASSWORD, v)));
         } else {
-            body.addView(textFieldCard(getString(R.string.cs_drive_client_id), cfg.driveClientId, false, new TextCommit() {
-                @Override public void onCommit(String v) { cfg.driveClientId = v; cs.configStore.updateConfig(cfg); }
-            }));
+            body.addView(cloudText(getString(R.string.cs_drive_client_id), cfg.driveClientId, false, v -> { cfg.driveClientId = v; cs.configStore.updateConfig(cfg); }));
             Button btnConn = UiKit.primaryBtn(this, theme, cs.driveOAuth.isConnected(cfg.vaultId)
                     ? getString(R.string.cs_drive_connected) : getString(R.string.btn_drive_connect));
-            btnConn.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (cfg.driveClientId == null || cfg.driveClientId.trim().isEmpty()) {
-                        Toast.makeText(SettingsActivity.this, R.string.cs_drive_missing_id, Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    try { cs.driveOAuth.launchAuthorization(SettingsActivity.this, cfg.vaultId, cfg.driveClientId); }
-                    catch (Exception e) { Toast.makeText(SettingsActivity.this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show(); }
+            btnConn.setOnClickListener(v -> {
+                if (cfg.driveClientId == null || cfg.driveClientId.trim().isEmpty()) {
+                    Toast.makeText(this, R.string.cs_drive_missing_id, Toast.LENGTH_LONG).show();
+                    return;
                 }
+                try { cs.driveOAuth.launchAuthorization(this, cfg.vaultId, cfg.driveClientId); }
+                catch (Exception e) { Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show(); }
             });
             body.addView(btnConn, UiKit.matchWrap(0, UiKit.dp(this, 8)));
             Button btnFolder = UiKit.secondaryBtn(this, theme, getString(R.string.btn_drive_folder) + ": " + cfg.driveFolderId);
-            btnFolder.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { pickDriveFolder(cfg); }
-            });
+            btnFolder.setOnClickListener(v -> pickDriveFolder(cfg));
             body.addView(btnFolder, UiKit.matchWrap(0, UiKit.dp(this, 8)));
-            body.addView(textFieldCard(getString(R.string.cs_drive_file_id), cfg.driveFileId, false, new TextCommit() {
-                @Override public void onCommit(String v) { cfg.driveFileId = v; cs.configStore.updateConfig(cfg); }
-            }));
+            body.addView(cloudText(getString(R.string.cs_drive_file_id), cfg.driveFileId, false, v -> { cfg.driveFileId = v; cs.configStore.updateConfig(cfg); }));
         }
 
-        // Safety switches
         body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cs_cat_safety)));
-        body.addView(switchCard(getString(R.string.cs_auto_sync), cfg.autoSyncEnabled,
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override public void onCheckedChanged(CompoundButton b, boolean v) { cfg.autoSyncEnabled = v; cs.configStore.updateConfig(cfg); }
-                }));
-        body.addView(switchCard(getString(R.string.cs_auto_pull), cfg.autoPullOnOpen,
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override public void onCheckedChanged(CompoundButton b, boolean v) { cfg.autoPullOnOpen = v; cs.configStore.updateConfig(cfg); }
-                }));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.cs_auto_sync), "", cfg.autoSyncEnabled,
+                v -> { cfg.autoSyncEnabled = v; cs.configStore.updateConfig(cfg); }));
+        body.addView(UiKit.switchRow(this, theme, getString(R.string.cs_auto_pull), "", cfg.autoPullOnOpen,
+                v -> { cfg.autoPullOnOpen = v; cs.configStore.updateConfig(cfg); }));
         if (cfg.provider != SyncModels.ProviderType.GOOGLE_DRIVE) {
-            body.addView(switchCard(getString(R.string.cs_allow_http), cfg.allowInsecureHttp,
-                    new CompoundButton.OnCheckedChangeListener() {
-                        @Override public void onCheckedChanged(CompoundButton b, boolean v) { cfg.allowInsecureHttp = v; cs.configStore.updateConfig(cfg); }
-                    }));
+            body.addView(UiKit.switchRow(this, theme, getString(R.string.cs_allow_http), "", cfg.allowInsecureHttp,
+                    v -> { cfg.allowInsecureHttp = v; cs.configStore.updateConfig(cfg); }));
         }
     }
 
-    private interface TextCommit { void onCommit(String value); }
-
-    private View textFieldCard(final String label, final String current, final boolean secret, final TextCommit commit) {
-        LinearLayout card = UiKit.card(this, theme, true);
-        card.addView(UiKit.mono(this, label, 10.5f, theme.accent, true));
-        String display = (current == null || current.isEmpty()) ? getString(R.string.cs_not_set)
-                : secret ? getString(R.string.cs_secret_set) : current;
-        card.addView(UiKit.mono(this, display, 12.5f, (current == null || current.isEmpty()) ? theme.textDim : theme.text, false));
-        card.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                final EditText et = UiKit.input(SettingsActivity.this, theme, label, true);
-                if (secret) et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-                et.setText(current == null ? "" : current);
-                LinearLayout w = UiKit.vbox(SettingsActivity.this);
-                int p = UiKit.dp(SettingsActivity.this, 18);
-                w.setPadding(p, UiKit.dp(SettingsActivity.this, 8), p, 0);
-                w.addView(et);
-                new AlertDialog.Builder(SettingsActivity.this, theme.isDark ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
-                        .setTitle(label)
-                        .setView(w)
-                        .setPositiveButton(R.string.btn_save, new DialogInterface.OnClickListener() {
-                            @Override public void onClick(DialogInterface d, int w2) {
-                                commit.onCommit(et.getText().toString().trim());
-                                showPanel(PANEL_CLOUD, false, false);
-                            }
-                        })
-                        .setNegativeButton(R.string.btn_cancel, null)
-                        .show();
-            }
-        });
-        card.setLayoutParams(UiKit.matchWrap(0, UiKit.dp(this, 8)));
-        return card;
-    }
-
-    private View choiceCard(final String title, String value, final String[] options, final DialogInterface.OnClickListener onPick) {
-        LinearLayout card = UiKit.card(this, theme, true);
-        card.addView(UiKit.mono(this, title, 10.5f, theme.accent, true));
-        card.addView(UiKit.text(this, value, 14f, theme.text, false));
-        card.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                new AlertDialog.Builder(SettingsActivity.this, theme.isDark ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
-                        .setTitle(title)
-                        .setItems(options, onPick)
-                        .show();
-            }
-        });
-        card.setLayoutParams(UiKit.matchWrap(0, UiKit.dp(this, 8)));
-        return card;
-    }
-
-    private View switchCard(String label, boolean checked, CompoundButton.OnCheckedChangeListener listener) {
-        LinearLayout card = UiKit.card(this, theme, false);
-        CheckBox cb = new CheckBox(this);
-        cb.setText(label);
-        cb.setTextColor(theme.text);
-        cb.setChecked(checked);
-        cb.setOnCheckedChangeListener(listener);
-        card.addView(cb);
-        card.setLayoutParams(UiKit.matchWrap(0, UiKit.dp(this, 8)));
-        return card;
+    private View cloudText(String label, String current, boolean secret, UiKit.TextCallback cb) {
+        String disp = (current == null || current.isEmpty()) ? getString(R.string.cs_not_set)
+                : (secret ? getString(R.string.cs_secret_set) : current);
+        return UiKit.actionRow(this, theme, 0, label, disp, 0,
+                v -> UiKit.textDialog(this, theme, label, current == null ? "" : current, false, secret, val -> {
+                    cb.onText(val.trim());
+                    refreshCurrentPanel();
+                }));
     }
 
     private void runSync(final SyncModels.VaultSyncConfig cfg) {
-        Toast.makeText(this, R.string.cs_state_syncing, Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                byte[] pw = VaultSession.passwordCopy();
-                byte[] kf = VaultSession.keyfileCopy();
-                final SyncModels.SyncOutcome out = cs.syncVault(cfg.vaultId, pw, kf);
-                runOnUiThread(new Runnable() {
-                    @Override public void run() {
-                        Toast.makeText(SettingsActivity.this, formatOutcome(out), Toast.LENGTH_LONG).show();
-                        showPanel(PANEL_CLOUD, false, false);
-                    }
-                });
-            }
+        overlay.show(getString(R.string.cs_state_syncing), cfg.remotePath);
+        new Thread(() -> {
+            byte[] pw = VaultSession.passwordCopy();
+            byte[] kf = VaultSession.keyfileCopy();
+            final SyncModels.SyncOutcome out = cs.syncVault(cfg.vaultId, pw, kf);
+            runOnUiThread(() -> {
+                overlay.hide();
+                Toast.makeText(this, formatOutcome(out), Toast.LENGTH_LONG).show();
+                refreshCurrentPanel();
+            });
         }).start();
     }
 
     private void checkVersioning(final SyncModels.VaultSyncConfig cfg) {
         lastVersioningMsg = getString(R.string.cs_ver_checking);
-        showPanel(PANEL_CLOUD, false, false);
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                final SyncModels.VersioningStatus st = cs.buildProvider(cfg).checkVersioning();
-                runOnUiThread(new Runnable() {
-                    @Override public void run() {
-                        if (st == SyncModels.VersioningStatus.ENABLED) lastVersioningMsg = getString(R.string.cs_ver_on);
-                        else if (st == SyncModels.VersioningStatus.DISABLED_OR_SUSPENDED) lastVersioningMsg = getString(R.string.cs_ver_off);
-                        else lastVersioningMsg = getString(R.string.cs_ver_unknown);
-                        showPanel(PANEL_CLOUD, false, false);
-                    }
-                });
-            }
+        refreshCurrentPanel();
+        new Thread(() -> {
+            final SyncModels.VersioningStatus st = cs.buildProvider(cfg).checkVersioning();
+            runOnUiThread(() -> {
+                if (st == SyncModels.VersioningStatus.ENABLED) lastVersioningMsg = getString(R.string.cs_ver_on);
+                else if (st == SyncModels.VersioningStatus.DISABLED_OR_SUSPENDED) lastVersioningMsg = getString(R.string.cs_ver_off);
+                else lastVersioningMsg = getString(R.string.cs_ver_unknown);
+                refreshCurrentPanel();
+            });
         }).start();
     }
 
     private void confirmReupload(final SyncModels.VaultSyncConfig cfg) {
-        new AlertDialog.Builder(this, theme.isDark ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
-                .setMessage(R.string.cs_reupload_confirm)
-                .setPositiveButton(R.string.btn_reupload, new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) {
-                        new Thread(new Runnable() {
-                            @Override public void run() {
-                                final SyncModels.SyncOutcome out = cs.reupload(cfg.vaultId);
-                                runOnUiThread(new Runnable() {
-                                    @Override public void run() {
-                                        Toast.makeText(SettingsActivity.this, formatOutcome(out), Toast.LENGTH_LONG).show();
-                                        showPanel(PANEL_CLOUD, false, false);
-                                    }
-                                });
-                            }
-                        }).start();
-                    }
-                })
-                .setNegativeButton(R.string.btn_cancel, null)
-                .show();
+        UiKit.dialog(this, theme).setMessage(R.string.cs_reupload_confirm)
+                .setPositiveButton(R.string.btn_reupload, (d, w) -> {
+                    overlay.show(getString(R.string.cs_state_syncing), "");
+                    new Thread(() -> {
+                        final SyncModels.SyncOutcome out = cs.reupload(cfg.vaultId);
+                        runOnUiThread(() -> {
+                            overlay.hide();
+                            Toast.makeText(this, formatOutcome(out), Toast.LENGTH_LONG).show();
+                            refreshCurrentPanel();
+                        });
+                    }).start();
+                }).setNegativeButton(R.string.btn_cancel, null).show();
     }
 
     private void showSnapshots(final SyncModels.VaultSyncConfig cfg) {
         final List<SyncModels.SnapshotMeta> snaps = cs.snapshotsFor(cfg.vaultId).listSnapshots();
-        if (snaps.isEmpty()) {
-            Toast.makeText(this, R.string.cs_no_snaps, Toast.LENGTH_SHORT).show();
-            return;
-        }
+        if (snaps.isEmpty()) { Toast.makeText(this, R.string.cs_no_snaps, Toast.LENGTH_SHORT).show(); return; }
         DateFormat df = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM, Locale.getDefault());
         String[] labels = new String[snaps.size()];
         for (int i = 0; i < snaps.size(); i++) {
             SyncModels.SnapshotMeta m = snaps.get(i);
             labels[i] = "#" + m.index + " • " + df.format(new Date(m.timestampMs)) + " • " + m.sizeBytes + " B (" + m.reason + ")";
         }
-        new AlertDialog.Builder(this, theme.isDark ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
-                .setTitle(R.string.set_snapshots)
-                .setItems(labels, new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) {
-                        final SyncModels.SnapshotMeta sel = snaps.get(w);
-                        new AlertDialog.Builder(SettingsActivity.this, theme.isDark ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
-                                .setMessage(getString(R.string.cs_restore_confirm, sel.index))
-                                .setPositiveButton(R.string.btn_restore, new DialogInterface.OnClickListener() {
-                                    @Override public void onClick(DialogInterface d2, int w2) {
-                                        try {
-                                            cs.snapshotsFor(cfg.vaultId).restoreSnapshot(sel.index, cs.managedVaultFile(cfg));
-                                            Toast.makeText(SettingsActivity.this, R.string.cs_restored, Toast.LENGTH_SHORT).show();
-                                            showPanel(PANEL_CLOUD, false, false);
-                                        } catch (Exception e) {
-                                            Toast.makeText(SettingsActivity.this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
-                                        }
-                                    }
-                                })
-                                .setNegativeButton(R.string.btn_cancel, null)
-                                .show();
-                    }
-                }).show();
+        UiKit.dialog(this, theme).setTitle(R.string.set_snapshots).setItems(labels, (d, w) -> {
+            final SyncModels.SnapshotMeta sel = snaps.get(w);
+            UiKit.dialog(this, theme).setMessage(getString(R.string.cs_restore_confirm, sel.index))
+                    .setPositiveButton(R.string.btn_restore, (d2, w2) -> {
+                        try {
+                            cs.snapshotsFor(cfg.vaultId).restoreSnapshot(sel.index, cs.managedVaultFile(cfg));
+                            Toast.makeText(this, R.string.cs_restored, Toast.LENGTH_SHORT).show();
+                            refreshCurrentPanel();
+                        } catch (Exception e) { Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show(); }
+                    }).setNegativeButton(R.string.btn_cancel, null).show();
+        }).show();
     }
 
     private void showConflicts(final File[] conflicts) {
         String[] labels = new String[conflicts.length];
-        for (int i = 0; i < conflicts.length; i++) {
-            labels[i] = conflicts[i].getName() + " (" + conflicts[i].length() + " B)";
-        }
-        new AlertDialog.Builder(this, theme.isDark ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
-                .setTitle(R.string.set_conflicts)
-                .setItems(labels, new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) {
-                        Intent i = new Intent(SettingsActivity.this, UnlockActivity.class);
-                        i.setData(Uri.fromFile(conflicts[w]));
-                        startActivity(i);
-                        UiKit.slideForward(SettingsActivity.this);
-                    }
-                }).show();
+        for (int i = 0; i < conflicts.length; i++) labels[i] = conflicts[i].getName() + " (" + conflicts[i].length() + " B)";
+        UiKit.dialog(this, theme).setTitle(R.string.set_conflicts).setItems(labels, (d, w) -> {
+            Intent i = new Intent(this, UnlockActivity.class);
+            i.setData(Uri.fromFile(conflicts[w]));
+            startActivity(i);
+            UiKit.slideForward(this);
+        }).show();
     }
 
     private void pickDriveFolder(final SyncModels.VaultSyncConfig cfg) {
@@ -682,32 +1120,21 @@ public final class SettingsActivity extends Activity {
             Toast.makeText(this, R.string.cs_drive_disconnected, Toast.LENGTH_SHORT).show();
             return;
         }
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    GoogleDriveProvider p = (GoogleDriveProvider) cs.buildProvider(cfg);
-                    final List<GoogleDriveProvider.FolderItem> folders = p.listVisibleFolders();
-                    runOnUiThread(new Runnable() {
-                        @Override public void run() {
-                            String[] names = new String[folders.size()];
-                            for (int i = 0; i < folders.size(); i++) names[i] = folders.get(i).name;
-                            new AlertDialog.Builder(SettingsActivity.this, theme.isDark ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
-                                    .setTitle(R.string.btn_drive_folder)
-                                    .setItems(names, new DialogInterface.OnClickListener() {
-                                        @Override public void onClick(DialogInterface d, int w) {
-                                            cfg.driveFolderId = folders.get(w).id;
-                                            cs.configStore.updateConfig(cfg);
-                                            showPanel(PANEL_CLOUD, false, false);
-                                        }
-                                    }).show();
-                        }
-                    });
-                } catch (final Exception e) {
-                    runOnUiThread(new Runnable() {
-                        @Override public void run() { Toast.makeText(SettingsActivity.this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show(); }
-                    });
-                }
+        new Thread(() -> {
+            try {
+                GoogleDriveProvider p = (GoogleDriveProvider) cs.buildProvider(cfg);
+                final List<GoogleDriveProvider.FolderItem> folders = p.listVisibleFolders();
+                runOnUiThread(() -> {
+                    String[] names = new String[folders.size()];
+                    for (int i = 0; i < folders.size(); i++) names[i] = folders.get(i).name;
+                    UiKit.dialog(this, theme).setTitle(R.string.btn_drive_folder).setItems(names, (d, w) -> {
+                        cfg.driveFolderId = folders.get(w).id;
+                        cs.configStore.updateConfig(cfg);
+                        refreshCurrentPanel();
+                    }).show();
+                });
+            } catch (final Exception e) {
+                runOnUiThread(() -> Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show());
             }
         }).start();
     }
@@ -715,26 +1142,91 @@ public final class SettingsActivity extends Activity {
     @Override
     protected void onActivityResult(int reqCode, int resCode, Intent data) {
         super.onActivityResult(reqCode, resCode, data);
-        if (reqCode == REQ_IMPORT_KDBX && resCode == RESULT_OK && data != null && data.getData() != null) {
-            final Uri uri = data.getData();
+        if (resCode != RESULT_OK || data == null || data.getData() == null) return;
+        final Uri uri = data.getData();
+        if (reqCode == REQ_IMPORT_KDBX) {
             final SyncModels.VaultSyncConfig cfg = cs.getOrCreatePrimaryConfig();
-            new Thread(new Runnable() {
-                @Override public void run() {
-                    try {
-                        final File f = cs.importVault(uri, cfg);
-                        runOnUiThread(new Runnable() {
-                            @Override public void run() {
-                                Toast.makeText(SettingsActivity.this, getString(R.string.cs_imported, f.getName()), Toast.LENGTH_LONG).show();
-                                showPanel(PANEL_CLOUD, false, false);
-                            }
-                        });
-                    } catch (final Exception e) {
-                        runOnUiThread(new Runnable() {
-                            @Override public void run() { Toast.makeText(SettingsActivity.this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show(); }
-                        });
-                    }
+            new Thread(() -> {
+                try {
+                    final File f = cs.importVault(uri, cfg);
+                    runOnUiThread(() -> {
+                        Toast.makeText(this, getString(R.string.cs_imported, f.getName()), Toast.LENGTH_LONG).show();
+                        refreshCurrentPanel();
+                    });
+                } catch (final Exception e) {
+                    runOnUiThread(() -> Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show());
                 }
             }).start();
+        } else if (reqCode == REQ_EXPORT_PREFS) {
+            try {
+                String json = AppPrefs.exportJson(this);
+                OutputStream os = getContentResolver().openOutputStream(uri, "wt");
+                if (os != null) {
+                    os.write(json.getBytes(StandardCharsets.UTF_8));
+                    os.flush();
+                    os.close();
+                    Toast.makeText(this, R.string.label_saved, Toast.LENGTH_SHORT).show();
+                }
+            } catch (Exception e) { Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show(); }
+        } else if (reqCode == REQ_IMPORT_PREFS) {
+            try {
+                byte[] b = VaultSession.readUri(this, uri);
+                int n = AppPrefs.importJson(this, new String(b, StandardCharsets.UTF_8));
+                Toast.makeText(this, getString(R.string.pref_imported_count, n), Toast.LENGTH_SHORT).show();
+                recreateWithPanel(PANEL_APP);
+            } catch (Exception e) { Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show(); }
+        } else if (reqCode == REQ_SAVE_AS) {
+            overlay.show(getString(R.string.label_saving), "");
+            new Thread(() -> {
+                try {
+                    String seg = uri.getLastPathSegment();
+                    String name = (seg == null || seg.isEmpty()) ? "vault.kdbx" : seg;
+                    int sl = name.lastIndexOf('/');
+                    if (sl >= 0) name = name.substring(sl + 1);
+                    VaultSession.saveAs(this, uri, name);
+                    runOnUiThread(() -> {
+                        overlay.hide();
+                        Toast.makeText(this, R.string.label_saved, Toast.LENGTH_SHORT).show();
+                        refreshCurrentPanel();
+                    });
+                } catch (final Exception e) {
+                    runOnUiThread(() -> {
+                        overlay.hide();
+                        Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
+                    });
+                }
+            }).start();
+        } else if (reqCode == REQ_MERGE) {
+            UiKit.textDialog(this, theme, getString(R.string.menu_merge), "", false, true, pw -> {
+                overlay.show(getString(R.string.label_merging), "");
+                new Thread(() -> {
+                    try {
+                        byte[] raw = VaultSession.readUri(this, uri);
+                        byte[] pwB = Bytes.utf8(pw);
+                        KdbxDatabase other = KdbxCodec.read(raw, pwB, null);
+                        Bytes.wipe(raw);
+                        Bytes.wipe(pwB);
+                        KdbxMerger.mergeInto(VaultSession.database, other);
+                        VaultSession.database.dirty = true;
+                        runOnUiThread(() -> {
+                            overlay.hide();
+                            Toast.makeText(this, R.string.label_merged_ok, Toast.LENGTH_SHORT).show();
+                            saveDbAndRefresh();
+                        });
+                    } catch (final Exception e) {
+                        runOnUiThread(() -> {
+                            overlay.hide();
+                            Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
+                        });
+                    }
+                }).start();
+            });
+        } else if (reqCode == REQ_NEW_KEYFILE) {
+            try {
+                pendingNewKeyfile = KeyfileParser.parse(VaultSession.readUri(this, uri));
+                Toast.makeText(this, getString(R.string.label_keyfile_selected, uri.getLastPathSegment()), Toast.LENGTH_SHORT).show();
+                refreshCurrentPanel();
+            } catch (Exception e) { Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_SHORT).show(); }
         }
     }
 
@@ -745,12 +1237,6 @@ public final class SettingsActivity extends Activity {
         overridePendingTransition(0, 0);
         startActivity(i);
         overridePendingTransition(0, 0);
-    }
-
-    private String formatSeconds(int sec) {
-        if (sec <= 0) return getString(R.string.set_never);
-        if (sec >= 60) return getString(R.string.set_minutes, sec / 60);
-        return getString(R.string.set_seconds, sec);
     }
 
     private String stateText(SyncModels.SyncState s) {
@@ -779,8 +1265,11 @@ public final class SettingsActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (currentPanel != PANEL_ROOT) {
-            showPanel(PANEL_ROOT, true, true);
+        if (!panelStack.isEmpty()) {
+            int prev = panelStack.remove(panelStack.size() - 1);
+            showPanel(prev, true, true, false);
+        } else if (currentPanel != PANEL_ROOT) {
+            showPanel(PANEL_ROOT, true, true, false);
         } else {
             finish();
             UiKit.slideBack(this);

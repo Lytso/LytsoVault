@@ -64,25 +64,11 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".ui.VaultActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".ui.EntryDetailActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".ui.EntryEditActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".ui.GeneratorActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.VaultActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.EntryDetailActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.EntryEditActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.GeneratorActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.ImageViewerActivity" android:exported="false" />
 
         <activity
             android:name=".ui.SettingsActivity"
@@ -93,11 +79,11 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="com.lytso.vault"
-                    android:host="oauth2redirect" />
+                <data android:scheme="com.lytso.vault" android:host="oauth2redirect" />
             </intent-filter>
         </activity>
+
+        <receiver android:name=".core.ClipboardGuard$CopyReceiver" android:exported="false" />
 
         <service
             android:name=".cloudsync.CloudSyncJobService"
@@ -112,6 +98,17 @@
             <intent-filter>
                 <action android:name="android.service.autofill.AutofillService" />
             </intent-filter>
+        </service>
+
+        <service
+            android:name=".core.MagikeyboardService"
+            android:label="@string/kb_service_name"
+            android:exported="true"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/keyboard_method" />
         </service>
     </application>
 </manifest>

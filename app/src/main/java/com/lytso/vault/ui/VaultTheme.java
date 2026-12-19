@@ -90,6 +90,15 @@ public final class VaultTheme {
         return dark ? DARK_THEMES[idx] : LIGHT_THEMES[idx];
     }
 
+    public static VaultTheme resolve(Context ctx) {
+        return of(ctx);
+    }
+
+    public int dialogTheme() {
+        return isDark ? android.R.style.Theme_DeviceDefault_Dialog_Alert
+                : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
+    }
+
     public static VaultTheme apply(Activity activity) {
         VaultTheme t = of(activity);
         Window w = activity.getWindow();
@@ -97,6 +106,11 @@ public final class VaultTheme {
             w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         } else {
             w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
+        if (AppPrefs.isKeepScreenOn(activity)) {
+            w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
         w.setStatusBarColor(t.bg);
         w.setNavigationBarColor(t.bg);

@@ -160,8 +160,15 @@ jobs:
           done
 
           "$RUNNER_TEMP/kpvenv/bin/python" - <<PY
-          import struct, hashlib
+          import struct, base64
           from pykeepass import PyKeePass
+
+          def custom_icon_pngs(kp_obj):
+              out = []
+              for node in kp_obj.xml().xpath('/KeePassFile/Meta/CustomIcons/Icon/Data'):
+                  if node.text:
+                      out.append(base64.b64decode(node.text.strip()))
+              return out
 
           pw = "Lytso#Interop2026!"
           kp = PyKeePass("$WORK/out_v41.kdbx", password=pw)
@@ -170,23 +177,29 @@ jobs:
           e_add = kp.find_entries(title="AddedByLytso", first=True)
           assert e_add is not None and e_add.password == "updated-pass-777", f"AddedByLytso mismatch: {e_add}"
           assert e_add.history and e_add.history[0].password == "p@ss<>&\"'123", f"History mismatch: {e_add.history[0].password}"
-          assert len(kp.custom_icons) >= 1, "CustomIcon missing!"
+          icons = custom_icon_pngs(kp)
+          assert len(icons) >= 1 and icons[0].startswith(b"\x89PNG\r\n\x1a\n"), f"CustomIcon PNG invalid: {len(icons)}"
           assert len(e_add.attachments) == 1 and e_add.attachments[0].data == b"lytso-attachment-data", "Attachment mismatch!"
-          # Ensure no HeaderHash mismatch or HDR_COMMENT on KDBX 4.1
+          assert len(kp.xml().xpath('/KeePassFile/Meta/HeaderHash')) == 0, "Stale Meta/HeaderHash left on KDBX 4.1!"
+          # Ensure no HDR_COMMENT and KDF (11) precedes IV (7) on KDBX 4.1
           raw = open("$WORK/out_v41.kdbx", "rb").read()
           pos = 12
+          ids = []
           while pos < len(raw):
               fid = raw[pos]; pos += 1
               flen = struct.unpack_from("<I", raw, pos)[0]; pos += 4
               assert fid != 1, "HDR_COMMENT found on KDBX 4.1!"
+              ids.append(fid)
               pos += flen
               if fid == 0: break
+          assert ids.index(11) < ids.index(7), f"Header order wrong: {ids}"
 
           for name in ["new_aes.kdbx", "new_chacha.kdbx", "new_twofish.kdbx"]:
               kpn = PyKeePass(f"$WORK/{name}", password=pw)
               en = kpn.find_entries(title="CrossApp", first=True)
               assert en is not None and en.password == "pw1!", f"{name} entry mismatch"
-              assert len(kpn.custom_icons) == 1, f"{name} custom icon missing"
+              ic = custom_icon_pngs(kpn)
+              assert len(ic) == 1 and ic[0].startswith(b"\x89PNG\r\n\x1a\n"), f"{name} custom icon missing/invalid"
               assert en.attachments[0].data == b"hello-kdbx4", f"{name} attachment mismatch"
 
           kp3 = PyKeePass("$WORK/new_v31.kdbx", password=pw)

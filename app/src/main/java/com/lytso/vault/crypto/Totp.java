@@ -118,8 +118,9 @@ public final class Totp {
         if (s.contains("=") && (low.contains("key=") || low.contains("secret="))) {
             return parseKeyValue(s);
         }
-        // Plain Base32 secret (tolerant of spaces, dashes, lowercase, padding)
+        // Plain Base32 secret (strictly Base32 chars after optional spaces/dashes/padding)
         String dec = urlDecode(s).replaceAll("[\\s-]+", "").toUpperCase(Locale.US);
+        if (!dec.matches("[A-Z2-7]+=*")) return null;
         byte[] key = safeDecodeBase32(dec);
         if (key.length == 0) return null;
         return new Totp(Type.TOTP, TokenType.RFC6238, key, HashAlgo.SHA1, DEFAULT_DIGITS, DEFAULT_PERIOD, DEFAULT_COUNTER, "", "");

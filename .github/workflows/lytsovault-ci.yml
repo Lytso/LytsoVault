@@ -160,12 +160,13 @@ jobs:
           done
 
           "$RUNNER_TEMP/kpvenv/bin/python" - <<PY
-          import struct, base64
+          import struct, base64, xml.etree.ElementTree as ET
           from pykeepass import PyKeePass
 
           def custom_icon_pngs(kp_obj):
+              root = ET.fromstring(kp_obj.xml())
               out = []
-              for node in kp_obj.xml().xpath('/KeePassFile/Meta/CustomIcons/Icon/Data'):
+              for node in root.findall('./Meta/CustomIcons/Icon/Data'):
                   if node.text:
                       out.append(base64.b64decode(node.text.strip()))
               return out
@@ -180,7 +181,7 @@ jobs:
           icons = custom_icon_pngs(kp)
           assert len(icons) >= 1 and icons[0].startswith(b"\x89PNG\r\n\x1a\n"), f"CustomIcon PNG invalid: {len(icons)}"
           assert len(e_add.attachments) == 1 and e_add.attachments[0].data == b"lytso-attachment-data", "Attachment mismatch!"
-          assert len(kp.xml().xpath('/KeePassFile/Meta/HeaderHash')) == 0, "Stale Meta/HeaderHash left on KDBX 4.1!"
+          assert len(ET.fromstring(kp.xml()).findall('./Meta/HeaderHash')) == 0, "Stale Meta/HeaderHash left on KDBX 4.1!"
           # Ensure no HDR_COMMENT and KDF (11) precedes IV (7) on KDBX 4.1
           raw = open("$WORK/out_v41.kdbx", "rb").read()
           pos = 12

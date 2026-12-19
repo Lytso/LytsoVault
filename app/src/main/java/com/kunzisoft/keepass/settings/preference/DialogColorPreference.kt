@@ -72,11 +72,12 @@ class DialogColorPreference @JvmOverloads constructor(
                 com.google.android.material.R.attr.colorOutline,
                 Color.GRAY
             )
+            val dotColor = this@DialogColorPreference.color or 0xFF000000.toInt()
             val dot = View(context).apply {
                 layoutParams = LinearLayout.LayoutParams(size, size)
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(color or 0xFF000000.toInt())
+                    setColor(dotColor)
                     setStroke(strokePx, outline)
                 }
             }

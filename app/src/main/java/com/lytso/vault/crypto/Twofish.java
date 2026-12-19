@@ -44,12 +44,10 @@ public final class Twofish {
             Q1[i] = (byte) qPerm(i, Q1_T0, Q1_T1, Q1_T2, Q1_T3);
         }
         for (int i = 0; i < 256; i++) {
-            int q0v = Q0[i] & 0xFF;
-            int q1v = Q1[i] & 0xFF;
-            MDS_COL0[i] = mdsPack(q0v, 0);
-            MDS_COL1[i] = mdsPack(q1v, 1);
-            MDS_COL2[i] = mdsPack(q0v, 2);
-            MDS_COL3[i] = mdsPack(q1v, 3);
+            MDS_COL0[i] = mdsPack(i, 0);
+            MDS_COL1[i] = mdsPack(i, 1);
+            MDS_COL2[i] = mdsPack(i, 2);
+            MDS_COL3[i] = mdsPack(i, 3);
         }
     }
 
@@ -78,30 +76,30 @@ public final class Twofish {
         }
         int s0 = s[0], s1 = s[1], s2 = s[2], s3 = s[3];
         for (int x = 0; x < 256; x++) {
-            // S-box uses MDS multiplication on the 4 cascaded q-permutations keyed by S
+            // Exact Schneier Twofish-256 P_4..P_0 stages: [1,0,0,1], [1,1,0,0], [0,1,0,1], [0,0,1,1], [1,0,1,0]
             int y0 = q1(x) ^ (s3 & 0xFF);
-            y0 = q0(y0) ^ (s2 & 0xFF);
-            y0 = q1(y0) ^ (s1 & 0xFF);
-            y0 = q1(y0) ^ (s0 & 0xFF);
-            sBox[x] = mdsPack(q0(y0), 0);
+            y0 = q1(y0) ^ (s2 & 0xFF);
+            y0 = q0(y0) ^ (s1 & 0xFF);
+            y0 = q0(y0) ^ (s0 & 0xFF);
+            sBox[x] = mdsPack(q1(y0), 0);
 
             int y1 = q0(x) ^ ((s3 >>> 8) & 0xFF);
-            y1 = q0(y1) ^ ((s2 >>> 8) & 0xFF);
+            y1 = q1(y1) ^ ((s2 >>> 8) & 0xFF);
             y1 = q1(y1) ^ ((s1 >>> 8) & 0xFF);
             y1 = q0(y1) ^ ((s0 >>> 8) & 0xFF);
-            sBox[256 + x] = mdsPack(q1(y1), 1);
+            sBox[256 + x] = mdsPack(q0(y1), 1);
 
-            int y2 = q1(x) ^ ((s3 >>> 16) & 0xFF);
-            y2 = q1(y2) ^ ((s2 >>> 16) & 0xFF);
+            int y2 = q0(x) ^ ((s3 >>> 16) & 0xFF);
+            y2 = q0(y2) ^ ((s2 >>> 16) & 0xFF);
             y2 = q0(y2) ^ ((s1 >>> 16) & 0xFF);
-            y2 = q0(y2) ^ ((s0 >>> 16) & 0xFF);
-            sBox[512 + x] = mdsPack(q0(y2), 2);
+            y2 = q1(y2) ^ ((s0 >>> 16) & 0xFF);
+            sBox[512 + x] = mdsPack(q1(y2), 2);
 
-            int y3 = q0(x) ^ ((s3 >>> 24) & 0xFF);
-            y3 = q1(y3) ^ ((s2 >>> 24) & 0xFF);
-            y3 = q0(y3) ^ ((s1 >>> 24) & 0xFF);
+            int y3 = q1(x) ^ ((s3 >>> 24) & 0xFF);
+            y3 = q0(y3) ^ ((s2 >>> 24) & 0xFF);
+            y3 = q1(y3) ^ ((s1 >>> 24) & 0xFF);
             y3 = q1(y3) ^ ((s0 >>> 24) & 0xFF);
-            sBox[768 + x] = mdsPack(q1(y3), 3);
+            sBox[768 + x] = mdsPack(q0(y3), 3);
         }
     }
 
@@ -157,27 +155,28 @@ public final class Twofish {
 
     private static int hFunc(int x, int[] l) {
         int b0 = x & 0xFF, b1 = (x >>> 8) & 0xFF, b2 = (x >>> 16) & 0xFF, b3 = (x >>> 24) & 0xFF;
+        // Stage P_4: [1,0,0,1]
         b0 = q1(b0) ^ (l[3] & 0xFF);
         b1 = q0(b1) ^ ((l[3] >>> 8) & 0xFF);
-        b2 = q1(b2) ^ ((l[3] >>> 16) & 0xFF);
-        b3 = q0(b3) ^ ((l[3] >>> 24) & 0xFF);
-
-        b0 = q0(b0) ^ (l[2] & 0xFF);
-        b1 = q0(b1) ^ ((l[2] >>> 8) & 0xFF);
-        b2 = q1(b2) ^ ((l[2] >>> 16) & 0xFF);
-        b3 = q1(b3) ^ ((l[2] >>> 24) & 0xFF);
-
-        b0 = q1(b0) ^ (l[1] & 0xFF);
+        b2 = q0(b2) ^ ((l[3] >>> 16) & 0xFF);
+        b3 = q1(b3) ^ ((l[3] >>> 24) & 0xFF);
+        // Stage P_3: [1,1,0,0]
+        b0 = q1(b0) ^ (l[2] & 0xFF);
+        b1 = q1(b1) ^ ((l[2] >>> 8) & 0xFF);
+        b2 = q0(b2) ^ ((l[2] >>> 16) & 0xFF);
+        b3 = q0(b3) ^ ((l[2] >>> 24) & 0xFF);
+        // Stage P_2: [0,1,0,1]
+        b0 = q0(b0) ^ (l[1] & 0xFF);
         b1 = q1(b1) ^ ((l[1] >>> 8) & 0xFF);
         b2 = q0(b2) ^ ((l[1] >>> 16) & 0xFF);
-        b3 = q0(b3) ^ ((l[1] >>> 24) & 0xFF);
-
-        b0 = q1(b0) ^ (l[0] & 0xFF);
+        b3 = q1(b3) ^ ((l[1] >>> 24) & 0xFF);
+        // Stage P_1: [0,0,1,1]
+        b0 = q0(b0) ^ (l[0] & 0xFF);
         b1 = q0(b1) ^ ((l[0] >>> 8) & 0xFF);
-        b2 = q0(b2) ^ ((l[0] >>> 16) & 0xFF);
+        b2 = q1(b2) ^ ((l[0] >>> 16) & 0xFF);
         b3 = q1(b3) ^ ((l[0] >>> 24) & 0xFF);
-
-        return MDS_COL0[q0(b0)] ^ MDS_COL1[q1(b1)] ^ MDS_COL2[q0(b2)] ^ MDS_COL3[q1(b3)];
+        // Stage P_0: [1,0,1,0] multiplied by MDS columns 0,1,2,3
+        return MDS_COL0[q1(b0)] ^ MDS_COL1[q0(b1)] ^ MDS_COL2[q1(b2)] ^ MDS_COL3[q0(b3)];
     }
 
     private int gFunc(int x) {

@@ -63,11 +63,11 @@ public class LytsoVaultCoreTest {
 
     @Test
     public void twofish256OfficialZeroVector() {
-        // Schneier Twofish-256 test vector: key=0^32, pt=0^16 -> ct=37fe26ff1cf66175f5ddf4c33b97a205
+        // Schneier Twofish-256 official vector (I=1): key=0^32, pt=0^16 -> ct=57ff739d4dc92c1bd7fc01700cc8216f
         Twofish tf = new Twofish(new byte[32]);
         byte[] ct = new byte[16];
         tf.encryptBlock(new byte[16], 0, ct, 0);
-        assertEquals("37fe26ff1cf66175f5ddf4c33b97a205", Bytes.toHex(ct));
+        assertEquals("57ff739d4dc92c1bd7fc01700cc8216f", Bytes.toHex(ct));
         byte[] pt = new byte[16];
         tf.decryptBlock(ct, 0, pt, 0);
         assertArrayEquals(new byte[16], pt);
@@ -94,7 +94,7 @@ public class LytsoVaultCoreTest {
                 "AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
                 "us-east-1", "s3", "20130524T000000Z", "20130524"
         );
-        assertTrue("Got: " + auth, auth.contains("Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170fab48fe111848ef4323f54"));
+        assertTrue("Got: " + auth, auth.contains("Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41"));
     }
 
     @Test

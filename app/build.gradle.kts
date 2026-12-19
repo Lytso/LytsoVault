@@ -33,7 +33,9 @@ android {
             }
         }
 
-        resourceConfigurations += listOf("en", "pt-rBR")
+        androidResources {
+            localeFilters += listOf("en", "pt-rBR")
+        }
     }
 
     externalNativeBuild {

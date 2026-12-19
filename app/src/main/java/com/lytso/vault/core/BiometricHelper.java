@@ -128,9 +128,9 @@ public final class BiometricHelper {
                             }
                             @Override
                             public void onAuthenticationError(int errCode, CharSequence errString) {
-                                if (errCode == BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL
-                                        || errCode == BiometricPrompt.ERROR_HW_UNAVAILABLE
-                                        || errCode == BiometricPrompt.ERROR_NO_BIOMETRICS) {
+                                if (errCode == BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL
+                                        || errCode == BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE
+                                        || errCode == BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS) {
                                     cb.onFallbackPassword();
                                 } else {
                                     cb.onError(String.valueOf(errString));

@@ -84,11 +84,6 @@ public final class SearchFilterDialog {
     }
 
     private static CheckBox box(Activity a, VaultTheme t, int resId, boolean checked) {
-        CheckBox c = new CheckBox(a);
-        c.setText(resId);
-        c.setTextColor(t.text);
-        c.setMinHeight(UiKit.dp(a, 44));
-        c.setChecked(checked);
-        return c;
+        return UiKit.checkBox(a, t, resId, checked);
     }
 }

@@ -70,6 +70,12 @@
         <activity android:name=".ui.EntryEditActivity" android:exported="false" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.GeneratorActivity" android:exported="false" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.ImageViewerActivity" android:exported="false" android:launchMode="singleTop" />
+        <activity
+            android:name=".ui.CrashActivity"
+            android:exported="false"
+            android:process=":crash"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask" />
 
         <activity
             android:name=".ui.SettingsActivity"

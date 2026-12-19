@@ -8,10 +8,19 @@
         <item name="android:colorAccent">#22D3EE</item>
     </style>
     <style name="LytsoClassic.Light" parent="android:Theme.DeviceDefault.Light.NoActionBar">
-        <item name="android:windowBackground">#F4F8FB</item>
-        <item name="android:colorBackground">#F4F8FB</item>
-        <item name="android:statusBarColor">#F4F8FB</item>
-        <item name="android:navigationBarColor">#F4F8FB</item>
-        <item name="android:colorAccent">#0284C7</item>
+        <item name="android:windowBackground">#E2E8EE</item>
+        <item name="android:colorBackground">#E2E8EE</item>
+        <item name="android:statusBarColor">#E2E8EE</item>
+        <item name="android:navigationBarColor">#E2E8EE</item>
+        <item name="android:colorAccent">#0E7490</item>
+    </style>
+    <style name="LytsoClassic.Dialog" parent="android:Theme.DeviceDefault.Dialog">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.56</item>
     </style>
 </resources>

@@ -46,6 +46,10 @@ public final class VectorIconView extends View {
     public static final int ICON_EYE_OFF = 31;
     public static final int ICON_MERGE = 32;
     public static final int ICON_SAVE = 33;
+    public static final int ICON_BUG = 34;
+    public static final int ICON_SHARE = 35;
+    public static final int ICON_CHEVRON_DOWN = 36;
+    public static final int ICON_CHEVRON_UP = 37;
 
     private int icon;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -329,6 +333,40 @@ public final class VectorIconView extends View {
                 c.drawCircle(ox + 12 * u, oy + 18 * u, 2.2f * u, paint);
                 c.drawLine(ox + 7 * u, oy + 8.2f * u, ox + 12 * u, oy + 15.8f * u, paint);
                 c.drawLine(ox + 17 * u, oy + 8.2f * u, ox + 12 * u, oy + 15.8f * u, paint);
+                break;
+            case ICON_BUG:
+                rect.set(ox + 7.5f * u, oy + 8.5f * u, ox + 16.5f * u, oy + 19.5f * u);
+                c.drawRoundRect(rect, 4.5f * u, 4.5f * u, paint);
+                rect.set(ox + 9.2f * u, oy + 5.2f * u, ox + 14.8f * u, oy + 10.2f * u);
+                c.drawArc(rect, 180, 180, false, paint);
+                c.drawLine(ox + 12 * u, oy + 10.5f * u, ox + 12 * u, oy + 19.2f * u, paint);
+                c.drawLine(ox + 4 * u, oy + 11 * u, ox + 7.5f * u, oy + 12 * u, paint);
+                c.drawLine(ox + 16.5f * u, oy + 12 * u, ox + 20 * u, oy + 11 * u, paint);
+                c.drawLine(ox + 3.5f * u, oy + 15 * u, ox + 7.5f * u, oy + 15 * u, paint);
+                c.drawLine(ox + 16.5f * u, oy + 15 * u, ox + 20.5f * u, oy + 15 * u, paint);
+                c.drawLine(ox + 5 * u, oy + 19 * u, ox + 8 * u, oy + 17.5f * u, paint);
+                c.drawLine(ox + 16 * u, oy + 17.5f * u, ox + 19 * u, oy + 19 * u, paint);
+                c.drawLine(ox + 9.5f * u, oy + 4 * u, ox + 10.5f * u, oy + 6 * u, paint);
+                c.drawLine(ox + 14.5f * u, oy + 4 * u, ox + 13.5f * u, oy + 6 * u, paint);
+                break;
+            case ICON_SHARE:
+                c.drawCircle(ox + 18 * u, oy + 5.5f * u, 2.4f * u, paint);
+                c.drawCircle(ox + 6 * u, oy + 12 * u, 2.4f * u, paint);
+                c.drawCircle(ox + 18 * u, oy + 18.5f * u, 2.4f * u, paint);
+                c.drawLine(ox + 8.2f * u, oy + 10.8f * u, ox + 15.8f * u, oy + 6.7f * u, paint);
+                c.drawLine(ox + 8.2f * u, oy + 13.2f * u, ox + 15.8f * u, oy + 17.3f * u, paint);
+                break;
+            case ICON_CHEVRON_DOWN:
+                path.moveTo(ox + 6 * u, oy + 9.5f * u);
+                path.lineTo(ox + 12 * u, oy + 15.5f * u);
+                path.lineTo(ox + 18 * u, oy + 9.5f * u);
+                c.drawPath(path, paint);
+                break;
+            case ICON_CHEVRON_UP:
+                path.moveTo(ox + 6 * u, oy + 14.5f * u);
+                path.lineTo(ox + 12 * u, oy + 8.5f * u);
+                path.lineTo(ox + 18 * u, oy + 14.5f * u);
+                c.drawPath(path, paint);
                 break;
             default:
                 break;

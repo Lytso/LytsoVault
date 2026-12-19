@@ -53,11 +53,7 @@ public final class ColorPickerDialog {
         int p = UiKit.dp(activity, 20);
         body.setPadding(p, UiKit.dp(activity, 12), p, p);
 
-        final CheckBox cbEnable = new CheckBox(activity);
-        cbEnable.setText(R.string.label_color_enable);
-        cbEnable.setTextColor(theme.text);
-        cbEnable.setMinHeight(UiKit.dp(activity, 44));
-        cbEnable.setChecked(enabled);
+        final CheckBox cbEnable = UiKit.checkBox(activity, theme, R.string.label_color_enable, enabled);
         body.addView(cbEnable, UiKit.matchWrap(0, UiKit.dp(activity, 8)));
 
         final View preview = new View(activity);
@@ -76,6 +72,10 @@ public final class ColorPickerDialog {
         final SeekBar sbH = new SeekBar(activity); sbH.setMax(360); sbH.setProgress((int) hsv[0]);
         final SeekBar sbS = new SeekBar(activity); sbS.setMax(100); sbS.setProgress((int) (hsv[1] * 100));
         final SeekBar sbV = new SeekBar(activity); sbV.setMax(100); sbV.setProgress((int) (hsv[2] * 100));
+        android.content.res.ColorStateList tint = android.content.res.ColorStateList.valueOf(theme.accent);
+        sbH.setThumbTintList(tint); sbH.setProgressTintList(tint);
+        sbS.setThumbTintList(tint); sbS.setProgressTintList(tint);
+        sbV.setThumbTintList(tint); sbV.setProgressTintList(tint);
 
         final Runnable refresh = new Runnable() {
             @Override public void run() {

@@ -14,8 +14,6 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
@@ -23,7 +21,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
-import android.widget.Spinner;
 import android.widget.TextView;
 
 import com.lytso.vault.R;
@@ -139,6 +136,8 @@ public final class GeneratorActivity extends Activity {
             final TextView tvLen = UiKit.mono(this, getString(R.string.gen_length, opts.length), 12, theme.accent, true);
             ctrl.addView(tvLen);
             SeekBar sb = new SeekBar(this);
+            android.content.res.ColorStateList sbt = android.content.res.ColorStateList.valueOf(theme.accent);
+            sb.setThumbTintList(sbt); sb.setProgressTintList(sbt);
             sb.setMax(60);
             sb.setProgress(Math.max(0, Math.min(60, opts.length - 4)));
             sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -217,6 +216,8 @@ public final class GeneratorActivity extends Activity {
             final TextView tvCount = UiKit.mono(this, getString(R.string.gen_word_count, words[0]), 12, theme.accent, true);
             ctrl.addView(tvCount);
             SeekBar sb = new SeekBar(this);
+            android.content.res.ColorStateList sbt = android.content.res.ColorStateList.valueOf(theme.accent);
+            sb.setThumbTintList(sbt); sb.setProgressTintList(sbt);
             sb.setMax(14);
             sb.setProgress(Math.max(0, Math.min(14, words[0] - 2)));
             sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -243,20 +244,11 @@ public final class GeneratorActivity extends Activity {
             });
             ctrl.addView(etSep, UiKit.matchWrap(UiKit.dp(this, 2), UiKit.dp(this, 10)));
 
-            ctrl.addView(UiKit.mono(this, getString(R.string.gen_word_case), 10, theme.textDim, true));
-            Spinner spCase = new Spinner(this);
-            ArrayAdapter<String> ad = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item,
-                    new String[]{"lowercase", "UPPERCASE", "Title Case"});
-            ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-            spCase.setAdapter(ad);
-            spCase.setSelection(wCase[0]);
-            spCase.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-                @Override public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
-                    if (wCase[0] != pos) { wCase[0] = pos; regen.run(); }
-                }
-                @Override public void onNothingSelected(AdapterView<?> parent) {}
-            });
-            ctrl.addView(spCase);
+            ctrl.addView(UiKit.mono(this, getString(R.string.gen_word_case), 10.5f, theme.textDim, true));
+            UiKit.SelectorField spCase = UiKit.selectorField(this, theme,
+                    new String[]{"lowercase", "UPPERCASE", "Title Case"}, wCase[0],
+                    pos -> { if (wCase[0] != pos) { wCase[0] = pos; regen.run(); } });
+            ctrl.addView(spCase, UiKit.matchWrap(UiKit.dp(this, 4), 0));
             body.addView(ctrl);
             regen.run();
         }
@@ -269,12 +261,7 @@ public final class GeneratorActivity extends Activity {
     private interface Cb { void onToggle(boolean checked); }
 
     private CheckBox optBox(int resId, boolean checked, final Cb cb) {
-        CheckBox c = new CheckBox(this);
-        c.setText(resId);
-        c.setTextColor(theme.text);
-        c.setMinHeight(UiKit.dp(this, 44));
-        c.setPadding(UiKit.dp(this, 6), UiKit.dp(this, 4), 0, UiKit.dp(this, 4));
-        c.setChecked(checked);
+        CheckBox c = UiKit.checkBox(this, theme, resId, checked);
         c.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean isChecked) { cb.onToggle(isChecked); }
         });

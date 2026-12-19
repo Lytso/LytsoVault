@@ -294,7 +294,8 @@
     <string name="title_generator">Gerador</string>
 
     <string name="tab_std_icons">Padrão (69)</string>
-    <string name="tab_custom_icons">Personalizados</string>
+    <string name="tab_cat_icons">Categorias</string>
+    <string name="tab_custom_icons">Meus</string>
     <string name="tab_password">Senha</string>
     <string name="tab_passphrase">Frase-senha</string>
 
@@ -497,7 +498,23 @@
     <string name="pref_mk_force">Forçar troca da chave (dias)</string>
     <string name="pref_mk_force_once">Forçar troca na próxima abertura</string>
 
-    <string name="about_body">LytsoVault v2.1.1
+    <string name="label_discard_title">Descartar alterações?</string>
+    <string name="crash_title">LytsoVault parou</string>
+    <string name="crash_subtitle">Aconteceu um erro inesperado. Nenhum dado do teu cofre foi enviado.</string>
+    <string name="crash_btn_github">Reportar no GitHub</string>
+    <string name="crash_btn_share">Compartilhar</string>
+    <string name="crash_btn_restart">Reiniciar app</string>
+    <string name="crash_btn_close">Fechar</string>
+    <string name="crash_copied">Relatório copiado</string>
+    <string name="crash_privacy_note">O relatório contém apenas o erro, versão do app e modelo do aparelho — nunca senhas, nomes de cofres ou entradas.</string>
+    <string name="crash_show_details">Mostrar detalhes</string>
+    <string name="crash_hide_details">Ocultar detalhes</string>
+    <string name="crash_no_report">Nenhum relatório de crash foi salvo.</string>
+    <string name="crash_github_opened">Relatório copiado — cole na issue do GitHub se precisar.</string>
+    <string name="crash_no_browser">Nenhum navegador encontrado — o relatório foi copiado.</string>
+    <string name="crash_no_app">Nenhum app encontrado para compartilhar.</string>
+
+    <string name="about_body">LytsoVault v2.2.0
 Edição nativa pura do Android SDK — zero AndroidX, Material, Kotlin stdlib, OkHttp, Room ou BouncyCastle.
 
 • Motor KDBX 3.1 / 4.0 / 4.1 lossless
@@ -505,7 +522,9 @@ Edição nativa pura do Android SDK — zero AndroidX, Material, Kotlin stdlib, 
 • Argon2id / Argon2d (C/JNI) e AES-KDF + Benchmark
 • OTP completo: TOTP, HOTP, Steam, TimeOtp/HmacOtp
 • Verificação de identidade (Digital / PIN / Padrão)
-• 69 ícones padrão + personalizados + anexos
+• 69 ícones vetoriais + 16 categorias + personalizados + anexos
+• Temas claros foscos e diálogos 100% no tema
+• Tela isolada de relatório de crash
 • AutofillService + Magikeyboard IME
 • Cloud Sync (5 travas de segurança)
 

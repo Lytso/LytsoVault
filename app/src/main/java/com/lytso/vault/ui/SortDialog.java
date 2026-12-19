@@ -44,35 +44,19 @@ public final class SortDialog {
             R.string.sort_expiry
         };
         for (int i = 0; i < modes.length; i++) {
-            RadioButton rb = new RadioButton(activity);
-            rb.setId(100 + i);
-            rb.setText(labels[i]);
-            rb.setTextColor(theme.text);
-            rb.setMinHeight(UiKit.dp(activity, 44));
+            RadioButton rb = UiKit.radioButton(activity, theme, 100 + i, labels[i]);
             rg.addView(rb);
             if (modes[i] == current.mode) rg.check(100 + i);
         }
         body.addView(rg, UiKit.matchWrap(0, UiKit.dp(activity, 10)));
 
-        final CheckBox cbAsc = new CheckBox(activity);
-        cbAsc.setText(R.string.sort_ascending);
-        cbAsc.setTextColor(theme.text);
-        cbAsc.setMinHeight(UiKit.dp(activity, 44));
-        cbAsc.setChecked(current.ascending);
+        final CheckBox cbAsc = UiKit.checkBox(activity, theme, R.string.sort_ascending, current.ascending);
         body.addView(cbAsc);
 
-        final CheckBox cbGroups = new CheckBox(activity);
-        cbGroups.setText(R.string.sort_groups_before);
-        cbGroups.setTextColor(theme.text);
-        cbGroups.setMinHeight(UiKit.dp(activity, 44));
-        cbGroups.setChecked(current.groupsBefore);
+        final CheckBox cbGroups = UiKit.checkBox(activity, theme, R.string.sort_groups_before, current.groupsBefore);
         body.addView(cbGroups);
 
-        final CheckBox cbRb = new CheckBox(activity);
-        cbRb.setText(R.string.sort_recycle_bottom);
-        cbRb.setTextColor(theme.text);
-        cbRb.setMinHeight(UiKit.dp(activity, 44));
-        cbRb.setChecked(current.recycleBinBottom);
+        final CheckBox cbRb = UiKit.checkBox(activity, theme, R.string.sort_recycle_bottom, current.recycleBinBottom);
         body.addView(cbRb);
 
         scroll.addView(body);

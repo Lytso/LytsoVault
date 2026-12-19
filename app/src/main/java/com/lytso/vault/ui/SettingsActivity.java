@@ -359,7 +359,7 @@ public final class SettingsActivity extends Activity {
 
         body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_other)));
         body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_INFO,
-                getString(R.string.set_about), "LytsoVault v2.1.1", theme.textDim,
+                getString(R.string.set_about), "LytsoVault v2.2.0", theme.textDim,
                 v -> navigateTo(PANEL_ABOUT)));
     }
 
@@ -618,13 +618,35 @@ public final class SettingsActivity extends Activity {
     // ---------- APPEARANCE (preferences_appearance.xml) ----------
     private void buildAppearancePanel(LinearLayout body) {
         body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_theme)));
-        for (int i = 0; i < VaultTheme.THEME_NAME_RES.length; i++) {
-            final int idx = i;
-            boolean sel = AppPrefs.getThemeIndex(this) == i;
-            body.addView(UiKit.actionRow(this, theme, sel ? VectorIconView.ICON_CHECK : VectorIconView.ICON_PALETTE,
-                    getString(VaultTheme.THEME_NAME_RES[i]), sel ? "ACTIVE" : "", sel ? theme.accent : theme.textDim,
-                    v -> { AppPrefs.setThemeIndex(this, idx); recreateWithPanel(PANEL_APPEARANCE); }));
-        }
+        int curIdx = AppPrefs.getThemeIndex(this);
+        if (curIdx < 0 || curIdx >= VaultTheme.THEME_NAME_RES.length) curIdx = 0;
+
+        LinearLayout themeRow = UiKit.card(this, theme, true);
+        themeRow.setMinimumHeight(UiKit.dp(this, 62));
+        themeRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        LinearLayout tr = UiKit.hbox(this);
+        VectorIconView pIcon = new VectorIconView(this, VectorIconView.ICON_PALETTE, theme.accent);
+        LinearLayout.LayoutParams pip = new LinearLayout.LayoutParams(UiKit.dp(this, 22), UiKit.dp(this, 22));
+        pip.rightMargin = UiKit.dp(this, 14);
+        tr.addView(pIcon, pip);
+        LinearLayout ttxt = UiKit.vbox(this);
+        ttxt.addView(UiKit.text(this, getString(R.string.cat_theme), 14.5f, theme.text, true));
+        TextView tSub = UiKit.text(this, getString(VaultTheme.THEME_NAME_RES[curIdx]), 12f, theme.textDim, false);
+        tSub.setPadding(0, UiKit.dp(this, 3), 0, 0);
+        ttxt.addView(tSub);
+        tr.addView(ttxt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        View sw = UiKit.swatchPreview(this, theme, 16);
+        LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        swLp.rightMargin = UiKit.dp(this, 10);
+        tr.addView(sw, swLp);
+        tr.addView(new VectorIconView(this, VectorIconView.ICON_CHEVRON, theme.textDim),
+                new LinearLayout.LayoutParams(UiKit.dp(this, 16), UiKit.dp(this, 16)));
+        themeRow.addView(tr);
+        themeRow.setOnClickListener(v -> UiKit.themePickerDialog(this, theme, idx -> {
+            AppPrefs.setThemeIndex(this, idx);
+            recreateWithPanel(PANEL_APPEARANCE);
+        }));
+        body.addView(themeRow, UiKit.matchWrap(0, UiKit.dp(this, 10)));
         String[] brightOpts = { "Follow System", "Dark", "Light" };
         body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_brightness),
                 brightOpts[AppPrefs.getBrightness(this) % 3], 0,
@@ -963,7 +985,7 @@ public final class SettingsActivity extends Activity {
     // ---------- ABOUT ----------
     private void buildAboutPanel(LinearLayout body) {
         LinearLayout card = UiKit.card(this, theme, false);
-        card.addView(UiKit.text(this, "LytsoVault v2.1.1", 20, theme.text, true));
+        card.addView(UiKit.text(this, "LytsoVault v2.2.0", 20, theme.text, true));
         card.addView(UiKit.mono(this, "Pure Classic Native Android SDK • Zero Runtime Bloat", 11.5f, theme.accent, true),
                 UiKit.matchWrap(UiKit.dp(this, 6), UiKit.dp(this, 12)));
         card.addView(UiKit.text(this, getString(R.string.about_body), 13.5f, theme.textDim, false));

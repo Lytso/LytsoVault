@@ -196,18 +196,11 @@ public final class UnlockActivity extends Activity {
         }
         card.addView(kfRow, UiKit.matchWrap(0, UiKit.dp(this, 14)));
 
-        cbReadOnly = new CheckBox(this);
-        cbReadOnly.setText(R.string.label_open_readonly);
-        cbReadOnly.setTextColor(theme.textDim);
-        cbReadOnly.setMinHeight(UiKit.dp(this, 42));
-        cbReadOnly.setChecked(AppPrefs.isReadOnlyDefault(this));
+        cbReadOnly = UiKit.checkBox(this, theme, R.string.label_open_readonly, AppPrefs.isReadOnlyDefault(this));
         card.addView(cbReadOnly, UiKit.matchWrap(0, UiKit.dp(this, 4)));
 
-        cbBio = new CheckBox(this);
-        cbBio.setText(R.string.label_bio_enable_opt);
-        cbBio.setTextColor(theme.textDim);
-        cbBio.setMinHeight(UiKit.dp(this, 42));
-        cbBio.setChecked(BiometricHelper.hasStored(this, vaultUri.toString()));
+        cbBio = UiKit.checkBox(this, theme, R.string.label_bio_enable_opt,
+                BiometricHelper.hasStored(this, vaultUri.toString()));
         cbBio.setVisibility((bioReady || BiometricHelper.isSupportedCached()) && AppPrefs.isBioUnlockEnabled(this)
                 ? View.VISIBLE : View.GONE);
         card.addView(cbBio, UiKit.matchWrap(0, UiKit.dp(this, 14)));

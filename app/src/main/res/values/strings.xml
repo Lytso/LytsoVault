@@ -294,6 +294,7 @@
     <string name="title_generator">Generator</string>
 
     <string name="tab_std_icons">Standard (69)</string>
+    <string name="tab_cat_icons">Categories</string>
     <string name="tab_custom_icons">Custom</string>
     <string name="tab_password">Password</string>
     <string name="tab_passphrase">Passphrase</string>
@@ -497,7 +498,23 @@
     <string name="pref_mk_force">Force key change (days)</string>
     <string name="pref_mk_force_once">Force change on next open</string>
 
-    <string name="about_body">LytsoVault v2.1.1
+    <string name="label_discard_title">Discard changes?</string>
+    <string name="crash_title">LytsoVault stopped</string>
+    <string name="crash_subtitle">An unexpected error happened. Your vault data was not sent anywhere.</string>
+    <string name="crash_btn_github">Report on GitHub</string>
+    <string name="crash_btn_share">Share</string>
+    <string name="crash_btn_restart">Restart app</string>
+    <string name="crash_btn_close">Close</string>
+    <string name="crash_copied">Crash report copied</string>
+    <string name="crash_privacy_note">The report only contains the error trace, app version and device model — never passwords, vault names or entries.</string>
+    <string name="crash_show_details">Show details</string>
+    <string name="crash_hide_details">Hide details</string>
+    <string name="crash_no_report">No crash report was saved.</string>
+    <string name="crash_github_opened">Full report copied — paste it into the GitHub issue.</string>
+    <string name="crash_no_browser">No browser found — the report was copied.</string>
+    <string name="crash_no_app">No app found to share.</string>
+
+    <string name="about_body">LytsoVault v2.2.0
 Pure native Android SDK password vault — zero AndroidX, Material, Kotlin stdlib, OkHttp, Room, or BouncyCastle.
 
 • KDBX 3.1 / 4.0 / 4.1 lossless engine
@@ -505,7 +522,9 @@ Pure native Android SDK password vault — zero AndroidX, Material, Kotlin stdli
 • Argon2id / Argon2d (C/JNI) &amp; AES-KDF + Benchmark
 • Full OTP: TOTP, HOTP, Steam, TimeOtp/HmacOtp
 • User Verification (Fingerprint / PIN / Pattern)
-• 69 standard icons + custom icons + attachments
+• 69 vector icons + 16 categories + custom icons + attachments
+• Soft matte light themes &amp; themed native dialogs
+• Isolated crash reporter screen
 • AutofillService + Magikeyboard IME
 • Cloud Sync (5 safety locks)
 

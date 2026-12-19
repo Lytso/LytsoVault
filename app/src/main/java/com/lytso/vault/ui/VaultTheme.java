@@ -71,12 +71,17 @@ public final class VaultTheme {
     };
 
     private static final VaultTheme[] LIGHT_THEMES = {
-        new VaultTheme(false, "#F4F8FB", "#FFFFFF", "#E8F0F6", "#CBD8E4", "#0F172A", "#4F627A", "#0284C7", "#FFFFFF", "#D8EEFA", "#0D9488", "#D97706", "#E11D48"),
-        new VaultTheme(false, "#F8F6FC", "#FFFFFF", "#EFEAF7", "#D4C9E6", "#1B142B", "#625580", "#6D28D9", "#FFFFFF", "#EAE0FF", "#DB2777", "#D97706", "#E11D48"),
-        new VaultTheme(false, "#F3FAF7", "#FFFFFF", "#E5F3EC", "#C1DBD0", "#0C211A", "#4A6C5F", "#047857", "#FFFFFF", "#D2F2E5", "#0369A1", "#D97706", "#E11D48"),
-        new VaultTheme(false, "#FCF6F7", "#FFFFFF", "#F5E9EC", "#DEC5CC", "#251217", "#6E4F58", "#BE123C", "#FFFFFF", "#FDE0E7", "#C2410C", "#D97706", "#DC2626"),
-        new VaultTheme(false, "#FCF9F2", "#FFFFFF", "#F3ECDF", "#D8CCB6", "#231D14", "#695C46", "#B45309", "#FFFFFF", "#FCECC8", "#0284C7", "#D97706", "#DC2626")
+        new VaultTheme(false, "#E2E8EE", "#ECEFF3", "#D6DFE7", "#B4C2CF", "#182230", "#4C5E74", "#0E7490", "#F2F7FA", "#CBE1EA", "#0F766E", "#B45309", "#BE123C"),
+        new VaultTheme(false, "#E5E1EE", "#EDEAF3", "#DAD3E7", "#BDB2D2", "#1F1830", "#584B74", "#6D28D9", "#F4F1FA", "#DCD0F2", "#BE185D", "#B45309", "#BE123C"),
+        new VaultTheme(false, "#DFE9E5", "#E9F0ED", "#D2E0DA", "#AFC4BC", "#142620", "#466358", "#047857", "#EFF7F4", "#C6E3D7", "#0369A1", "#B45309", "#BE123C"),
+        new VaultTheme(false, "#EBE1E3", "#F1EAEC", "#E0D2D5", "#C7B0B5", "#28141A", "#684952", "#BE123C", "#F8EFF1", "#F0CCD4", "#B45309", "#B45309", "#9F1239"),
+        new VaultTheme(false, "#EAE4D8", "#F1ECE3", "#DDD4C4", "#C4B6A0", "#251E15", "#635542", "#B45309", "#F9F4EA", "#EDE0C2", "#0369A1", "#9A3412", "#B91C1C")
     };
+
+    public static VaultTheme preview(int idx, boolean dark) {
+        if (idx < 0 || idx >= DARK_THEMES.length) idx = 0;
+        return dark ? DARK_THEMES[idx] : LIGHT_THEMES[idx];
+    }
 
     public static VaultTheme of(Context ctx) {
         int idx = AppPrefs.getThemeIndex(ctx);

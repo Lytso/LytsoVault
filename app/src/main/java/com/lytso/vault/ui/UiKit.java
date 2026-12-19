@@ -7,13 +7,17 @@
 package com.lytso.vault.ui;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.SystemClock;
 import android.text.InputType;
@@ -27,10 +31,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.RadioButton;
 import android.widget.Switch;
 import android.widget.TextView;
 
@@ -113,7 +119,7 @@ public final class UiKit {
         } catch (Throwable ignored) {}
     }
 
-    public static AlertDialog safeShow(Activity a, AlertDialog.Builder builder) {
+    public static ThemedDialog safeShow(Activity a, ThemedDialog.Builder builder) {
         if (!isAlive(a) || builder == null) return null;
         try {
             return builder.show();
@@ -122,7 +128,7 @@ public final class UiKit {
         }
     }
 
-    public static boolean safeShow(Activity a, AlertDialog dlg) {
+    public static boolean safeShow(Activity a, ThemedDialog dlg) {
         if (!isAlive(a) || dlg == null) return false;
         try {
             dlg.show();
@@ -130,6 +136,135 @@ public final class UiKit {
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    public static CheckBox checkBox(Context ctx, VaultTheme t, int resId, boolean checked) {
+        return checkBox(ctx, t, ctx.getString(resId), checked);
+    }
+
+    public static CheckBox checkBox(Context ctx, VaultTheme t, String label, boolean checked) {
+        CheckBox cb = new CheckBox(ctx);
+        cb.setText(label);
+        cb.setTextColor(t.text);
+        cb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        cb.setMinHeight(dp(ctx, 44));
+        cb.setPadding(dp(ctx, 8), dp(ctx, 4), dp(ctx, 4), dp(ctx, 4));
+        cb.setButtonTintList(new ColorStateList(
+                new int[][]{
+                        new int[]{android.R.attr.state_checked},
+                        new int[]{}
+                },
+                new int[]{t.accent, t.textDim}
+        ));
+        cb.setChecked(checked);
+        return cb;
+    }
+
+    public static RadioButton radioButton(Context ctx, VaultTheme t, int id, int resId) {
+        RadioButton rb = new RadioButton(ctx);
+        rb.setId(id);
+        rb.setText(resId);
+        rb.setTextColor(t.text);
+        rb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        rb.setMinHeight(dp(ctx, 44));
+        rb.setPadding(dp(ctx, 8), dp(ctx, 4), dp(ctx, 4), dp(ctx, 4));
+        rb.setButtonTintList(new ColorStateList(
+                new int[][]{
+                        new int[]{android.R.attr.state_checked},
+                        new int[]{}
+                },
+                new int[]{t.accent, t.textDim}
+        ));
+        return rb;
+    }
+
+    /**
+     * Reusable themed dropdown selector replacing Android Spinner (fixes invisible light text & black popups).
+     */
+    public static final class SelectorField extends LinearLayout {
+        private final String[] options;
+        private final TextView tvValue;
+        private int selectedIndex;
+        private ChoiceCallback listener;
+
+        public SelectorField(final Activity a, final VaultTheme t, final String[] options,
+                             int initial, final ChoiceCallback cb) {
+            super(a);
+            this.options = options;
+            this.selectedIndex = (initial >= 0 && initial < options.length) ? initial : 0;
+            this.listener = cb;
+            setOrientation(HORIZONTAL);
+            setGravity(Gravity.CENTER_VERTICAL);
+            setMinimumHeight(dp(a, 48));
+            setPadding(dp(a, 14), dp(a, 11), dp(a, 12), dp(a, 11));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(t.surfaceAlt);
+            bg.setCornerRadius(dp(a, 12));
+            bg.setStroke(Math.max(1, dp(a, 1)), t.border);
+            setBackground(new RippleDrawable(
+                    ColorStateList.valueOf(VaultTheme.withAlpha(t.accent, 42)), bg, bg));
+
+            tvValue = text(a, options.length > 0 ? options[selectedIndex] : "", 14f, t.text, false);
+            tvValue.setSingleLine(true);
+            tvValue.setEllipsize(TextUtils.TruncateAt.END);
+            addView(tvValue, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            VectorIconView chev = new VectorIconView(a, VectorIconView.ICON_CHEVRON_DOWN, t.accent);
+            LayoutParams clp = new LayoutParams(dp(a, 18), dp(a, 18));
+            clp.leftMargin = dp(a, 8);
+            addView(chev, clp);
+
+            setOnClickListener(v -> {
+                if (!isAlive(a)) return;
+                choiceDialog(a, t, "", options, selectedIndex, idx -> {
+                    setSelection(idx, true);
+                });
+            });
+        }
+
+        public int getSelectedIndex() { return selectedIndex; }
+
+        public void setSelection(int idx, boolean notify) {
+            if (idx < 0 || idx >= options.length) return;
+            boolean changed = idx != selectedIndex;
+            selectedIndex = idx;
+            tvValue.setText(options[idx]);
+            if (notify && changed && listener != null) listener.onChoice(idx);
+        }
+
+        public void setOnChoiceListener(ChoiceCallback cb) { this.listener = cb; }
+    }
+
+    public static SelectorField selectorField(Activity a, VaultTheme t, String[] options,
+                                              int initial, ChoiceCallback cb) {
+        return new SelectorField(a, t, options, initial, cb);
+    }
+
+    public static void tintPickerDialog(final android.app.AlertDialog dlg, final VaultTheme t) {
+        dlg.setOnShowListener(d -> {
+            Button pos = dlg.getButton(DialogInterface.BUTTON_POSITIVE);
+            Button neg = dlg.getButton(DialogInterface.BUTTON_NEGATIVE);
+            Button neu = dlg.getButton(DialogInterface.BUTTON_NEUTRAL);
+            if (pos != null) pos.setTextColor(t.accent);
+            if (neg != null) neg.setTextColor(t.textDim);
+            if (neu != null) neu.setTextColor(t.textDim);
+        });
+    }
+
+    public static void styleSwitch(Switch sw, VaultTheme t) {
+        sw.setThumbTintList(new ColorStateList(
+                new int[][]{
+                        new int[]{android.R.attr.state_checked},
+                        new int[]{}
+                },
+                new int[]{t.accent, t.isDark ? 0xFF94A3B8 : 0xFF6B7B8E}
+        ));
+        sw.setTrackTintList(new ColorStateList(
+                new int[][]{
+                        new int[]{android.R.attr.state_checked},
+                        new int[]{}
+                },
+                new int[]{VaultTheme.withAlpha(t.accent, 110), t.border}
+        ));
     }
 
     public static Context wrapLocale(Context base) {
@@ -331,6 +466,7 @@ public final class UiKit {
         tp.rightMargin = dp(ctx, 12);
         row.addView(txt, tp);
         final Switch sw = new Switch(ctx);
+        styleSwitch(sw, t);
         sw.setChecked(checked);
         sw.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { onChange.onChanged(sw.isChecked()); }
@@ -403,8 +539,8 @@ public final class UiKit {
         return sb;
     }
 
-    public static AlertDialog.Builder dialog(Context ctx, VaultTheme t) {
-        return new AlertDialog.Builder(ctx, t.dialogTheme());
+    public static ThemedDialog.Builder dialog(Context ctx, VaultTheme t) {
+        return new ThemedDialog.Builder(ctx, t);
     }
 
     public static void textDialog(Activity a, VaultTheme t, String title, String initial,
@@ -509,6 +645,87 @@ public final class UiKit {
         return (sec / 3600) + " h";
     }
 
+    public static View swatchPreview(Context ctx, VaultTheme previewTheme, int sizeDp) {
+        LinearLayout row = hbox(ctx);
+        int[] cols = { previewTheme.bg, previewTheme.surfaceAlt, previewTheme.accent };
+        int sz = dp(ctx, sizeDp);
+        for (int i = 0; i < cols.length; i++) {
+            View dot = new View(ctx);
+            GradientDrawable gd = new GradientDrawable();
+            gd.setShape(GradientDrawable.OVAL);
+            gd.setColor(cols[i]);
+            gd.setStroke(Math.max(1, dp(ctx, 1)), previewTheme.border);
+            dot.setBackground(gd);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(sz, sz);
+            if (i > 0) lp.leftMargin = -dp(ctx, sizeDp * 0.25f);
+            row.addView(dot, lp);
+        }
+        return row;
+    }
+
+    public static void themePickerDialog(final Activity a, final VaultTheme current, final ChoiceCallback cb) {
+        if (!isAlive(a) || !allowDialog()) return;
+        final int activeIdx = AppPrefs.getThemeIndex(a);
+        LinearLayout list = vbox(a);
+        int p = dp(a, 14);
+        list.setPadding(p, dp(a, 4), p, dp(a, 12));
+        final ThemedDialog[] hold = new ThemedDialog[1];
+        for (int i = 0; i < VaultTheme.THEME_NAME_RES.length; i++) {
+            final int idx = i;
+            boolean sel = i == activeIdx;
+            VaultTheme pt = VaultTheme.preview(i, current.isDark);
+            LinearLayout row = hbox(a);
+            row.setMinimumHeight(dp(a, 54));
+            row.setPadding(dp(a, 14), dp(a, 10), dp(a, 14), dp(a, 10));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(sel ? current.accentSoft : current.surfaceAlt);
+            bg.setCornerRadius(dp(a, 14));
+            bg.setStroke(Math.max(1, dp(a, sel ? 1.5f : 1f)), sel ? current.accent : current.border);
+            row.setBackground(new RippleDrawable(
+                    ColorStateList.valueOf(VaultTheme.withAlpha(pt.accent, 50)), bg, bg));
+
+            row.addView(swatchPreview(a, pt, 18));
+            TextView tv = text(a, a.getString(VaultTheme.THEME_NAME_RES[i]), 14f,
+                    sel ? current.accent : current.text, sel);
+            tv.setPadding(dp(a, 12), 0, dp(a, 8), 0);
+            row.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            if (sel) {
+                row.addView(new VectorIconView(a, VectorIconView.ICON_CHECK, current.accent),
+                        new LinearLayout.LayoutParams(dp(a, 20), dp(a, 20)));
+            }
+            row.setOnClickListener(v -> {
+                if (hold[0] != null) hold[0].dismiss();
+                cb.onChoice(idx);
+            });
+            list.addView(row, matchWrap(0, dp(a, 8)));
+        }
+        hold[0] = safeShow(a, dialog(a, current)
+                .setTitle(R.string.cat_theme)
+                .setView(list)
+                .setNegativeButton(R.string.btn_cancel, null));
+    }
+
+    public static void showDatePicker(Activity a, VaultTheme t, java.util.Calendar cal,
+                                      DatePickerDialog.OnDateSetListener listener) {
+        if (!isAlive(a)) return;
+        DatePickerDialog dlg = new DatePickerDialog(a, t.dialogTheme(), listener,
+                cal.get(java.util.Calendar.YEAR),
+                cal.get(java.util.Calendar.MONTH),
+                cal.get(java.util.Calendar.DAY_OF_MONTH));
+        tintPickerDialog(dlg, t);
+        try { dlg.show(); } catch (Throwable ignored) {}
+    }
+
+    public static void showTimePicker(Activity a, VaultTheme t, java.util.Calendar cal,
+                                      TimePickerDialog.OnTimeSetListener listener) {
+        if (!isAlive(a)) return;
+        TimePickerDialog dlg = new TimePickerDialog(a, t.dialogTheme(), listener,
+                cal.get(java.util.Calendar.HOUR_OF_DAY),
+                cal.get(java.util.Calendar.MINUTE), true);
+        tintPickerDialog(dlg, t);
+        try { dlg.show(); } catch (Throwable ignored) {}
+    }
+
     public static LinearLayout.LayoutParams matchWrap(int topPx, int bottomPx) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -546,6 +763,7 @@ public final class UiKit {
             box.setPadding(p, p, p, p);
 
             ProgressBar pb = new ProgressBar(ctx);
+            pb.setIndeterminateTintList(ColorStateList.valueOf(t.accent));
             box.addView(pb, new LinearLayout.LayoutParams(dp(ctx, 38), dp(ctx, 38)));
 
             tvTitle = text(ctx, "", 15.5f, t.text, true);

@@ -206,7 +206,7 @@ public final class MainActivity extends Activity {
         }
 
         // Default footer info
-        TextView foot = UiKit.mono(this, "LytsoVault v2.1.1 • KDBX 3.1 / 4.0 / 4.1 • Native SDK",
+        TextView foot = UiKit.mono(this, "LytsoVault v2.2.0 • KDBX 3.1 / 4.0 / 4.1 • Native SDK",
                 9.5f, theme.textDim, false);
         foot.setPadding(UiKit.dp(this, 2), UiKit.dp(this, 16), 0, 0);
         body.addView(foot);

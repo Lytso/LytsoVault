@@ -61,7 +61,7 @@ jobs:
           mkdir -p "$WORK/native" "$WORK/classes"
 
           # Compile production Argon2 C/JNI library for Linux x86_64
-          gcc -shared -fPIC -std=c89 -O2 -pthread -DNDEBUG \
+          gcc -shared -fPIC -std=gnu99 -O2 -pthread -DNDEBUG \
             -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" \
             -Iapp/src/main/jni/argon2/include -Iapp/src/main/jni/argon2/src \
             app/src/main/jni/argon2/src/argon2.c \

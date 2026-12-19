@@ -652,7 +652,7 @@ public final class VaultActivity extends Activity {
             case SYNCING: return getString(R.string.cs_state_syncing);
             case SYNCED: return getString(R.string.label_saved_short);
             case MERGED: return getString(R.string.cs_state_merged);
-            case CONFLICT: return getString(R.string.cs_state_conflict);
+            case CONFLICT_SAVED: return getString(R.string.cs_state_conflict);
             case REMOTE_MISSING: return getString(R.string.cs_state_missing);
             case ERROR: return getString(R.string.cs_state_error);
             default: return getString(R.string.label_saved_short);

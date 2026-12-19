@@ -232,7 +232,7 @@ jobs:
       - name: Collect APKs, checksums and REAL size audit
         run: |
           mkdir -p dist
-          VER="${GITHUB_REF_NAME:-v2.3.0}"
+          VER="${GITHUB_REF_NAME:-v2.4.0}"
           cp app/build/outputs/apk/debug/*.apk "dist/LytsoVault-${VER}-debug.apk"
           cp app/build/outputs/apk/release/*.apk "dist/LytsoVault-${VER}-release.apk"
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
@@ -241,7 +241,7 @@ jobs:
           python3 - <<'PY' > dist/SIZE_REPORT.txt
           import zipfile, os
           from collections import defaultdict
-          p = f"dist/LytsoVault-{os.environ.get('VER','v2.3.0')}-release.apk"
+          p = f"dist/LytsoVault-{os.environ.get('VER','v2.4.0')}-release.apk"
           if not os.path.exists(p):
               import glob
               p = sorted(glob.glob("dist/*-release.apk"))[0]
@@ -276,19 +276,17 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.3.0' }}
-          name: LytsoVault ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.3.0' }} (Native Zero-Bloat)
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.4.0' }}
+          name: LytsoVault ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.4.0' }} (Native Zero-Bloat)
           draft: false
           prerelease: false
           files: dist/*
           body: |
             **LytsoVault** — single-variant (`com.lytso.vault`) pure native Android SDK edition (zero AndroidX, Material, Kotlin stdlib, OkHttp, WorkManager, Room, Joda-Time, nbvcxz, or BouncyCastle in runtime).
 
-            - Floating rounded edge sidebar (`☰` + left-edge drag) with safe thumb-zone Lock, Merge, Save Copy, Settings & About; opposite `⋮` contextual menu
-            - Exact background-on-Back behavior at root group (`moveTaskToBack`, never silently auto-saves on Back)
-            - OLED Pure Black theme (6 paired dark/matte-light palettes) & solid geometric gear/menu/tag-action icons
-            - 100% EN / PT-BR localization with plurals, icon/category arrays, dynamic System language restore & localized special groups
-            - Multiline Notes & custom fields, device-clock expiry shortcuts (`+1w`/`+1m`/`+1y`), cross-app safe field reordering via `Entry/CustomData` (`lytsovault.field_order`), 2-stage Trash delete
-            - Category & Entry info inspection, didactic numbered History preview with changed-field diff, streamlined Templates creation flow
-            - Lossless KDBX 3.1 / 4.0 / 4.1 engine + 5-lock Cloud Sync + real `libargon2.so` / `keepassxc-cli` / `pykeepass` CI verification
+            - Bounded-height multiline inputs with internal scroll inside `ScrollView`, custom right-edge track & live `▲` / `▼` position indicator
+            - Pure-native zero-flicker drag-and-drop field reordering (opaque bitmap snapshot overlay + `translationY` neighbor slide + smooth `ScrollView` edge auto-scroll) plus fluid animated `↑` / `↓` swap buttons
+            - `Delete permanently` restricted strictly to Recycle Bin with separated Restore / Delete action sheet + confirmations before restoring or deleting permanently
+            - Fixed headerless `ThemedDialog` padding so `Inherit` / `Yes` / `No` and contextual menus align cleanly with generous margins
+            - Floating edge sidebar (`☰`), OLED Pure Black + 5 paired soft matte themes, 100% EN/PT-BR, cross-app `Entry/CustomData` field ordering, didactic History diff
             - Signed by **Lytso** (GPL-3.0). Signing mode: `${{ steps.keystore.outputs.mode }}`.

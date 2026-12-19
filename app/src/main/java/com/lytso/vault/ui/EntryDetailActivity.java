@@ -520,6 +520,7 @@ public final class EntryDetailActivity extends Activity {
     }
 
     private void showActionsMenu(final KdbxDatabase db, final XmlNode liveEntry, final boolean previewingHistory) {
+        final boolean inRb = db.isInRecycleBin(liveEntry);
         List<String> opts = new ArrayList<String>();
         final List<Runnable> handlers = new ArrayList<Runnable>();
 
@@ -527,30 +528,61 @@ public final class EntryDetailActivity extends Activity {
         handlers.add(() -> showEntryInfo(db, liveEntry, previewingHistory));
 
         if (!previewingHistory && !VaultSession.readOnly) {
-            opts.add(getString(R.string.title_set_otp));
-            handlers.add(() -> openOtpDialog(db, liveEntry));
+            if (inRb) {
+                // Inside Recycle Bin: separate safe Restore from destructive Delete permanently
+                opts.add(getString(R.string.btn_restore));
+                handlers.add(() -> confirmRestore(db, liveEntry));
+                opts.add(getString(R.string.btn_delete_forever));
+                handlers.add(() -> confirmDelete(db, liveEntry, true));
+            } else {
+                opts.add(getString(R.string.title_set_otp));
+                handlers.add(() -> openOtpDialog(db, liveEntry));
 
-            opts.add(getString(R.string.btn_duplicate));
-            handlers.add(() -> {
-                XmlNode dup = db.duplicateEntry(liveEntry);
-                entryUuid = dup.childText("UUID", entryUuid);
-                autoSaveQuiet();
-                buildUi();
-            });
+                opts.add(getString(R.string.btn_duplicate));
+                handlers.add(() -> {
+                    XmlNode dup = db.duplicateEntry(liveEntry);
+                    entryUuid = dup.childText("UUID", entryUuid);
+                    autoSaveQuiet();
+                    buildUi();
+                });
 
-            opts.add(getString(R.string.btn_save_as_template));
-            handlers.add(() -> {
-                XmlNode tg = db.ensureTemplatesGroup();
-                db.copyEntryToGroup(liveEntry, tg);
-                autoSaveQuiet();
-                Toast.makeText(EntryDetailActivity.this, R.string.label_saved_template, Toast.LENGTH_SHORT).show();
-            });
+                opts.add(getString(R.string.btn_save_as_template));
+                handlers.add(() -> {
+                    XmlNode tg = db.ensureTemplatesGroup();
+                    db.copyEntryToGroup(liveEntry, tg);
+                    autoSaveQuiet();
+                    Toast.makeText(EntryDetailActivity.this, R.string.label_saved_template, Toast.LENGTH_SHORT).show();
+                });
 
-            opts.add(getString(R.string.btn_delete));
-            handlers.add(() -> confirmDelete(db, liveEntry, false));
+                // Outside Recycle Bin: ONLY move to Recycle Bin (Delete permanently lives strictly in Recycle Bin!)
+                opts.add(getString(R.string.btn_delete));
+                handlers.add(() -> confirmDelete(db, liveEntry, false));
+            }
+        }
 
-            opts.add(getString(R.string.btn_delete_forever));
-            handlers.add(() -> confirmDelete(db, liveEntry, true));
+        if (inRb && !previewingHistory && !VaultSession.readOnly) {
+            // Render spacious separated action sheet for Recycle Bin safety
+            LinearLayout box = UiKit.vbox(this);
+            box.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 14), UiKit.dp(this, 16), UiKit.dp(this, 14));
+            final ThemedDialog[] hold = new ThemedDialog[1];
+            box.addView(sheetRow(VectorIconView.ICON_INFO, getString(R.string.menu_entry_info), theme.text, false, () -> {
+                if (hold[0] != null) hold[0].dismiss();
+                showEntryInfo(db, liveEntry, false);
+            }), UiKit.matchWrap(0, UiKit.dp(this, 10)));
+            box.addView(sheetRow(VectorIconView.ICON_REFRESH, getString(R.string.btn_restore), theme.accent, false, () -> {
+                if (hold[0] != null) hold[0].dismiss();
+                confirmRestore(db, liveEntry);
+            }), UiKit.matchWrap(0, UiKit.dp(this, 16)));
+            box.addView(UiKit.divider(this, theme));
+            box.addView(sheetRow(VectorIconView.ICON_TRASH, getString(R.string.btn_delete_forever), theme.danger, true, () -> {
+                if (hold[0] != null) hold[0].dismiss();
+                confirmDelete(db, liveEntry, true);
+            }), UiKit.matchWrap(UiKit.dp(this, 16), 0));
+            hold[0] = UiKit.safeShow(this, UiKit.dialog(this, theme)
+                    .setTitle(UiKit.displayEntryTitle(this, liveEntry))
+                    .setView(box)
+                    .setNegativeButton(R.string.btn_cancel, null));
+            return;
         }
 
         UiKit.safeShow(this, UiKit.dialog(this, theme)
@@ -558,6 +590,46 @@ public final class EntryDetailActivity extends Activity {
                     if (VaultSession.database == null) return;
                     handlers.get(w).run();
                 }));
+    }
+
+    private View sheetRow(int icon, String label, int tint, boolean dangerBox, final Runnable action) {
+        LinearLayout row = UiKit.hbox(this);
+        row.setMinimumHeight(UiKit.dp(this, 52));
+        row.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 12), UiKit.dp(this, 16), UiKit.dp(this, 12));
+        GradientDrawable gd = new GradientDrawable();
+        if (dangerBox) {
+            gd.setColor(VaultTheme.withAlpha(theme.danger, theme.isDark ? 34 : 20));
+            gd.setStroke(Math.max(1, UiKit.dp(this, 1)), VaultTheme.withAlpha(theme.danger, 110));
+        } else if (tint == theme.accent) {
+            gd.setColor(theme.accentSoft);
+            gd.setStroke(Math.max(1, UiKit.dp(this, 1)), VaultTheme.withAlpha(theme.accent, 110));
+        } else {
+            gd.setColor(theme.surfaceAlt);
+        }
+        gd.setCornerRadius(UiKit.dp(this, 14));
+        row.setBackground(gd);
+        VectorIconView iv = new VectorIconView(this, icon, tint);
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(UiKit.dp(this, 20), UiKit.dp(this, 20));
+        ip.rightMargin = UiKit.dp(this, 14);
+        row.addView(iv, ip);
+        row.addView(UiKit.text(this, label, 14.5f, dangerBox ? theme.danger : tint, true));
+        row.setOnClickListener(v -> action.run());
+        return row;
+    }
+
+    private void confirmRestore(final KdbxDatabase db, final XmlNode entry) {
+        String title = UiKit.displayEntryTitle(this, entry);
+        UiKit.safeShow(this, UiKit.dialog(this, theme)
+                .setTitle(R.string.btn_restore)
+                .setMessage(getString(R.string.label_restore_entry_confirm, title))
+                .setPositiveButton(R.string.btn_restore, (d, w) -> {
+                    if (VaultSession.database == null) return;
+                    db.restoreFromRecycleBin(entry);
+                    autoSaveQuiet();
+                    finish();
+                    UiKit.slideBack(EntryDetailActivity.this);
+                })
+                .setNegativeButton(R.string.btn_cancel, null));
     }
 
     private void showEntryInfo(KdbxDatabase db, XmlNode liveEntry, boolean previewingHistory) {
@@ -736,9 +808,13 @@ public final class EntryDetailActivity extends Activity {
 
     private void confirmDelete(final KdbxDatabase db, final XmlNode entry, final boolean permanent) {
         String title = UiKit.displayEntryTitle(this, entry);
+        boolean rbOn = db.isRecycleBinEnabled();
+        int msgRes = permanent ? R.string.label_delete_forever_entry_confirm
+                : (rbOn ? R.string.label_delete_move_recycle_confirm : R.string.label_delete_entry_confirm);
         UiKit.safeShow(this, UiKit.dialog(this, theme)
-                .setMessage(getString(R.string.label_delete_entry_confirm, title))
-                .setPositiveButton(R.string.btn_delete, (d, w) -> {
+                .setTitle(permanent ? R.string.btn_delete_forever : R.string.btn_delete)
+                .setMessage(getString(msgRes, title))
+                .setPositiveButton(permanent ? R.string.btn_delete_forever : R.string.btn_delete, (d, w) -> {
                     if (VaultSession.database == null) return;
                     db.deleteEntry(entry, permanent);
                     autoSaveQuiet();

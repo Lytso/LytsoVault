@@ -55,6 +55,7 @@ public final class VectorIconView extends View {
     public static final int ICON_ARROW_UP = 40;
     public static final int ICON_ARROW_DOWN = 41;
     public static final int ICON_TEMPLATE = 42;
+    public static final int ICON_DRAG_HANDLE = 43;
 
     private int icon;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -438,6 +439,15 @@ public final class VectorIconView extends View {
                 c.drawRoundRect(rect, 2.5f * u, 2.5f * u, paint);
                 c.drawLine(ox + 4 * u, oy + 9.5f * u, ox + 20 * u, oy + 9.5f * u, paint);
                 c.drawLine(ox + 10 * u, oy + 9.5f * u, ox + 10 * u, oy + 20 * u, paint);
+                break;
+            case ICON_DRAG_HANDLE:
+                // Clean 6-dot tactile grip handle for zero-flicker drag reordering
+                paint.setStyle(Paint.Style.FILL);
+                for (int r = 0; r < 3; r++) {
+                    float cy = oy + (6.5f + r * 5.5f) * u;
+                    c.drawCircle(ox + 9f * u, cy, 1.55f * u, paint);
+                    c.drawCircle(ox + 15f * u, cy, 1.55f * u, paint);
+                }
                 break;
             default:
                 break;

@@ -3,9 +3,11 @@
  * Copyright 2019-2026 Jeremy Jamet / Kunzisoft (EntryEditFragment parity).
  * GPL-3.0-or-later — Part of LytsoVault.
  * Full entry editor with 100% isolated draft state:
- * - True multiline Notes & custom fields (Enter inserts newline)
+ * - Bounded multiline Notes & custom fields with internal scroll + ▲/▼ scroll-position indicator
+ * - Pure-native zero-flicker drag-and-drop field reordering (opaque Bitmap snapshot overlay +
+ *   translationY neighbor sliding + smooth ScrollView edge auto-scroll) + animated ↑/↓ buttons
  * - Device-clock expiry anchored to now (+1w / +1m / +1y shortcuts read live clock)
- * - Unified reorderable fields persisted in Entry/CustomData (lytsovault.field_order)
+ * - Cross-app compatible field order via Entry/CustomData (lytsovault.field_order)
  * - Custom tag-with-3-dots action menu (ICON_TAG_MORE): Edit, Protect (locked when Trash armed), 2-stage Trash
  */
 package com.lytso.vault.ui;
@@ -15,20 +17,26 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.Color;
+import android.graphics.Canvas;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
-import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -82,6 +90,7 @@ public final class EntryEditActivity extends Activity {
         LinearLayout card;
         TextView tvKey;
         TextView tvBadges;
+        UiKit.MultilineBox valBox;
         EditText etVal;
         View btnUp, btnDown;
         CustomFieldDraft(String key, boolean prot) {
@@ -153,14 +162,44 @@ public final class EntryEditActivity extends Activity {
     private final Map<String, View[]> tokenArrows = new HashMap<String, View[]>();
     private final Map<String, CustomFieldDraft> customDrafts = new HashMap<String, CustomFieldDraft>();
 
+    private FrameLayout outer;
+    private ScrollView scroll;
     private KeePassIcons.IconView iconPreview;
     private EditText etTitle, etUser, etPass, etUrl, etOverrideUrl, etNotes, etTags;
+    private UiKit.MultilineBox notesBox;
     private TextView tvOtpSummary, entropyTv;
     private EntropyBarView entropyBar;
     private Button btnColor, btnExpiry;
     private CheckBox cbExpires;
     private LinearLayout fieldsContainer, attContainer;
     private UiKit.ProgressOverlay overlay;
+
+    // Zero-flicker native drag-and-drop state
+    private boolean dragging = false;
+    private boolean settling = false;
+    private String dragToken = null;
+    private View dragView = null;
+    private ImageView dragGhost = null;
+    private Bitmap dragBitmap = null;
+    private int dragOrigIdx = -1;
+    private int dragTargetIdx = -1;
+    private int dragSlotSpan = 0;
+    private float dragTouchOffsetY = 0f;
+    private float lastDragRawY = 0f;
+    private int autoScrollSpeedPx = 0;
+    private final DecelerateInterpolator easeOut = new DecelerateInterpolator(1.6f);
+    private final Handler dragHandler = new Handler(Looper.getMainLooper());
+    private final Runnable autoScrollTick = new Runnable() {
+        @Override public void run() {
+            if (!dragging || scroll == null || autoScrollSpeedPx == 0) return;
+            int beforeY = scroll.getScrollY();
+            scroll.scrollBy(0, autoScrollSpeedPx);
+            if (scroll.getScrollY() != beforeY) {
+                updateDragPosition(lastDragRawY);
+            }
+            dragHandler.postDelayed(this, 16L);
+        }
+    };
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -200,6 +239,7 @@ public final class EntryEditActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        cleanupDragOverlay();
         discardDraftBytes();
         super.onDestroy();
     }
@@ -230,7 +270,7 @@ public final class EntryEditActivity extends Activity {
         final KdbxDatabase db = VaultSession.database;
         final XmlNode existing = entryUuid != null ? db.findEntryByUuid(entryUuid) : null;
 
-        FrameLayout outer = new FrameLayout(this);
+        outer = new FrameLayout(this);
         LinearLayout root = UiKit.vbox(this);
         Button saveBtn = UiKit.primaryBtn(this, theme, getString(R.string.btn_save));
         saveBtn.setMinimumHeight(UiKit.dp(this, 38));
@@ -240,7 +280,7 @@ public final class EntryEditActivity extends Activity {
                 true, saveBtn));
         root.addView(UiKit.divider(this, theme));
 
-        ScrollView scroll = new ScrollView(this);
+        scroll = new ScrollView(this);
         LinearLayout body = UiKit.vbox(this);
         body.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 12), UiKit.dp(this, 16), UiKit.dp(this, 36));
 
@@ -289,23 +329,26 @@ public final class EntryEditActivity extends Activity {
         TextView orderHint = UiKit.text(this, getString(R.string.label_field_order_hint), 11.5f, theme.textDim, false);
         body.addView(orderHint, UiKit.matchWrap(UiKit.dp(this, 6), UiKit.dp(this, 10)));
 
-        // Prepare standard field inputs
+        // Standard inputs (Notes uses bounded MultilineBox with live ▲/▼ scroll indicator!)
         etUser = UiKit.input(this, theme, getString(R.string.hint_username), false);
         etPass = UiKit.input(this, theme, getString(R.string.label_password), true);
         etPass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         etUrl = UiKit.input(this, theme, getString(R.string.hint_url), false);
         etOverrideUrl = UiKit.input(this, theme, getString(R.string.label_override_url), false);
-        etNotes = UiKit.multilineInput(this, theme, getString(R.string.hint_notes), 4, false);
+        notesBox = UiKit.multilineField(this, theme, getString(R.string.hint_notes), 3, 6, false);
+        etNotes = notesBox.editText();
         etTags = UiKit.input(this, theme, getString(R.string.hint_tags), false);
 
         // Unified reorderable container for standard + custom fields
         fieldsContainer = UiKit.vbox(this);
+        fieldsContainer.setClipChildren(false);
         body.addView(fieldsContainer);
 
         buildStandardFieldCards();
 
         // Prefill values + build custom field drafts in saved cross-app order
         orderedTokens.clear();
+        customDrafts.clear();
         Map<String, String> keyToCustomToken = new HashMap<String, String>();
         if (existing != null) {
             etTitle.setText(KdbxDatabase.getEntryString(existing, "Title"));
@@ -324,7 +367,6 @@ public final class EntryEditActivity extends Activity {
                         vNode != null && vNode.isProtected());
                 keyToCustomToken.put(k, tok);
             }
-            // Apply saved KDBX CustomData lytsovault.field_order safely
             List<String> savedOrder = KdbxDatabase.getEntryFieldOrder(existing);
             for (String key : savedOrder) {
                 if (tokenCards.containsKey(key) && !orderedTokens.contains(key)) {
@@ -350,7 +392,8 @@ public final class EntryEditActivity extends Activity {
         for (String tok : customDrafts.keySet()) {
             if (!orderedTokens.contains(tok)) orderedTokens.add(tok);
         }
-        renderOrderedFields();
+        renderOrderedFields(false);
+        notesBox.refreshIndicator();
 
         Button addField = UiKit.secondaryBtn(this, theme, "+ " + getString(R.string.btn_add_field));
         addField.setOnClickListener(v -> showAddCustomFieldDialog());
@@ -392,7 +435,6 @@ public final class EntryEditActivity extends Activity {
         });
         body.addView(addAtt, UiKit.matchWrap(UiKit.dp(this, 8), 0));
 
-        // Initial snapshot for exact discard check
         initTitle = etTitle.getText().toString();
         initUser = etUser.getText().toString();
         initPass = etPass.getText().toString();
@@ -420,10 +462,8 @@ public final class EntryEditActivity extends Activity {
         tokenCards.clear();
         tokenArrows.clear();
 
-        // UserName
-        registerTokenCard("UserName", wrapStandardCard("UserName", getString(R.string.label_username), etUser, null));
+        registerTokenCard("UserName", wrapStandardCard("UserName", getString(R.string.label_username), etUser));
 
-        // Password + Eye + Dice + Entropy bar
         LinearLayout pwContent = UiKit.vbox(this);
         LinearLayout pwRow = UiKit.hbox(this);
         pwRow.addView(etPass, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -451,9 +491,8 @@ public final class EntryEditActivity extends Activity {
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { updateEntropy(); }
             @Override public void afterTextChanged(Editable s) {}
         });
-        registerTokenCard("Password", wrapStandardCard("Password", getString(R.string.label_password), pwContent, null));
+        registerTokenCard("Password", wrapStandardCard("Password", getString(R.string.label_password), pwContent));
 
-        // OTP
         LinearLayout otpContent = UiKit.vbox(this);
         tvOtpSummary = UiKit.mono(this, otpSummary(), 11.5f, theme.secondary, false);
         otpContent.addView(tvOtpSummary, UiKit.matchWrap(0, UiKit.dp(this, 8)));
@@ -474,29 +513,287 @@ public final class EntryEditActivity extends Activity {
                     }
                 }));
         otpContent.addView(btnOtp);
-        registerTokenCard("OTP", wrapStandardCard("OTP", getString(R.string.label_totp), otpContent, null));
+        registerTokenCard("OTP", wrapStandardCard("OTP", getString(R.string.label_totp), otpContent));
 
-        // URL, Override URL, Notes
-        registerTokenCard("URL", wrapStandardCard("URL", getString(R.string.label_url), etUrl, null));
-        registerTokenCard("OverrideURL", wrapStandardCard("OverrideURL", getString(R.string.label_override_url), etOverrideUrl, null));
-        registerTokenCard("Notes", wrapStandardCard("Notes", getString(R.string.label_notes), etNotes, null));
+        registerTokenCard("URL", wrapStandardCard("URL", getString(R.string.label_url), etUrl));
+        registerTokenCard("OverrideURL", wrapStandardCard("OverrideURL", getString(R.string.label_override_url), etOverrideUrl));
+        registerTokenCard("Notes", wrapStandardCard("Notes", getString(R.string.label_notes), notesBox));
     }
 
-    private LinearLayout wrapStandardCard(final String token, String label, View content, View extraAction) {
-        LinearLayout card = UiKit.card(this, theme, false);
+    private LinearLayout wrapStandardCard(final String token, String label, View content) {
+        final LinearLayout card = UiKit.card(this, theme, false);
         LinearLayout header = UiKit.hbox(this);
+
+        View grip = makeDragHandle(token, card);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(dp(34), dp(34));
+        glp.rightMargin = dp(6);
+        header.addView(grip, glp);
+
         TextView tv = UiKit.mono(this, label.toUpperCase(Locale.getDefault()), 10.5f, theme.accent, true);
         header.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        if (extraAction != null) header.addView(extraAction);
-        View up = UiKit.iconButton(this, VectorIconView.ICON_ARROW_UP, theme.textDim, 32, v -> moveToken(token, -1));
-        View down = UiKit.iconButton(this, VectorIconView.ICON_ARROW_DOWN, theme.textDim, 32, v -> moveToken(token, 1));
+        View up = UiKit.iconButton(this, VectorIconView.ICON_ARROW_UP, theme.textDim, 32, v -> moveTokenAnimated(token, -1));
+        View down = UiKit.iconButton(this, VectorIconView.ICON_ARROW_DOWN, theme.textDim, 32, v -> moveTokenAnimated(token, 1));
         header.addView(up);
         header.addView(down);
         tokenArrows.put(token, new View[]{ up, down });
-        card.addView(header, UiKit.matchWrap(0, UiKit.dp(this, 6)));
+        card.addView(header, UiKit.matchWrap(0, dp(6)));
         card.addView(content);
-        card.setLayoutParams(UiKit.matchWrap(0, UiKit.dp(this, 10)));
+        card.setLayoutParams(UiKit.matchWrap(0, dp(10)));
         return card;
+    }
+
+    private View makeDragHandle(final String token, final View card) {
+        FrameLayout box = new FrameLayout(this);
+        VectorIconView grip = new VectorIconView(this, VectorIconView.ICON_DRAG_HANDLE, theme.textDim);
+        int pad = dp(6);
+        grip.setPadding(pad, pad, pad, pad);
+        box.addView(grip, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        box.setOnTouchListener((v, ev) -> {
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    if (!dragging && !settling) {
+                        beginDrag(token, card, ev.getRawY());
+                        return true;
+                    }
+                    return false;
+                case MotionEvent.ACTION_MOVE:
+                    if (dragging && dragView == card) {
+                        updateDragPosition(ev.getRawY());
+                        return true;
+                    }
+                    return false;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (dragging && dragView == card) {
+                        finishDrag();
+                        return true;
+                    }
+                    return false;
+            }
+            return false;
+        });
+        return box;
+    }
+
+    private void beginDrag(String token, View card, float rawY) {
+        if (fieldsContainer == null || outer == null || scroll == null) return;
+        int idx = orderedTokens.indexOf(token);
+        int w = card.getWidth();
+        int h = card.getHeight();
+        if (idx < 0 || w <= 0 || h <= 0) return;
+
+        // Clear any IME focus cleanly before lifting card snapshot
+        View focused = getCurrentFocus();
+        if (focused != null) focused.clearFocus();
+
+        // Capture opaque snapshot (zero OS DragShadow grey tint, zero flicker!)
+        Bitmap bm;
+        try {
+            bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(bm);
+            card.draw(c);
+        } catch (Throwable ignored) {
+            return;
+        }
+
+        int[] cardLoc = new int[2];
+        int[] outerLoc = new int[2];
+        card.getLocationInWindow(cardLoc);
+        outer.getLocationInWindow(outerLoc);
+
+        dragBitmap = bm;
+        dragGhost = new ImageView(this);
+        dragGhost.setImageBitmap(bm);
+        GradientDrawable liftBorder = new GradientDrawable();
+        liftBorder.setColor(theme.surface);
+        liftBorder.setCornerRadius(dp(14));
+        liftBorder.setStroke(Math.max(2, dp(1.5f)), theme.accent);
+        dragGhost.setBackground(liftBorder);
+        dragGhost.setElevation(dp(14));
+        dragGhost.setScaleX(1.02f);
+        dragGhost.setScaleY(1.02f);
+
+        FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(w, h);
+        glp.leftMargin = cardLoc[0] - outerLoc[0];
+        dragGhost.setTranslationY(cardLoc[1] - outerLoc[1]);
+        outer.addView(dragGhost, glp);
+
+        dragging = true;
+        dragToken = token;
+        dragView = card;
+        dragOrigIdx = idx;
+        dragTargetIdx = idx;
+        dragSlotSpan = slotSpan(card);
+        dragTouchOffsetY = rawY - cardLoc[1];
+        lastDragRawY = rawY;
+
+        // Hide real slot in-place so ZERO requestLayout() occurs during drag!
+        card.setVisibility(View.INVISIBLE);
+        card.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        if (scroll.getParent() != null) scroll.getParent().requestDisallowInterceptTouchEvent(true);
+        scroll.requestDisallowInterceptTouchEvent(true);
+    }
+
+    private void updateDragPosition(float rawY) {
+        if (!dragging || dragGhost == null || fieldsContainer == null || outer == null || scroll == null) return;
+        lastDragRawY = rawY;
+
+        int[] outerLoc = new int[2];
+        int[] scrollLoc = new int[2];
+        int[] contLoc = new int[2];
+        outer.getLocationInWindow(outerLoc);
+        scroll.getLocationInWindow(scrollLoc);
+        fieldsContainer.getLocationInWindow(contLoc);
+
+        float ghostTopInOuter = (rawY - dragTouchOffsetY) - outerLoc[1];
+        float minTop = (scrollLoc[1] - outerLoc[1]) - dp(12);
+        float maxTop = (scrollLoc[1] + scroll.getHeight() - outerLoc[1]) - dragGhost.getHeight() + dp(12);
+        ghostTopInOuter = Math.max(minTop, Math.min(maxTop, ghostTopInOuter));
+        dragGhost.setTranslationY(ghostTopInOuter);
+
+        // Compute ghost center inside fieldsContainer (automatically accounts for live auto-scroll!)
+        float ghostCenterInContainer = (ghostTopInOuter + dragGhost.getHeight() * 0.5f) - (contLoc[1] - outerLoc[1]);
+        int nextIdx = computeTargetIndex(ghostCenterInContainer);
+        if (nextIdx != dragTargetIdx) {
+            dragTargetIdx = nextIdx;
+            dragGhost.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            animateDragNeighbors();
+        }
+
+        // Smooth edge auto-scroll speed proportional to proximity to ScrollView top / bottom edges
+        int topZone = scrollLoc[1] + dp(72);
+        int botZone = scrollLoc[1] + scroll.getHeight() - dp(84);
+        int newSpeed = 0;
+        if (rawY < topZone) {
+            float factor = Math.min(1f, (topZone - rawY) / Math.max(1f, dp(72)));
+            newSpeed = -Math.max(dp(4), Math.round(factor * dp(15)));
+        } else if (rawY > botZone) {
+            float factor = Math.min(1f, (rawY - botZone) / Math.max(1f, dp(84)));
+            newSpeed = Math.max(dp(4), Math.round(factor * dp(15)));
+        }
+        if (newSpeed != autoScrollSpeedPx) {
+            autoScrollSpeedPx = newSpeed;
+            dragHandler.removeCallbacks(autoScrollTick);
+            if (autoScrollSpeedPx != 0) dragHandler.post(autoScrollTick);
+        }
+    }
+
+    private int computeTargetIndex(float centerYInContainer) {
+        int count = fieldsContainer.getChildCount();
+        float y = 0f;
+        int slot = 0;
+        for (int i = 0; i < count; i++) {
+            if (i == dragOrigIdx) continue;
+            int sh = slotSpan(fieldsContainer.getChildAt(i));
+            if (centerYInContainer < y + sh * 0.5f) return slot;
+            y += sh;
+            slot++;
+        }
+        return Math.max(0, count - 1);
+    }
+
+    private void animateDragNeighbors() {
+        int count = fieldsContainer.getChildCount();
+        for (int i = 0; i < count; i++) {
+            if (i == dragOrigIdx) continue;
+            View child = fieldsContainer.getChildAt(i);
+            float ty = 0f;
+            if (dragOrigIdx < dragTargetIdx && i > dragOrigIdx && i <= dragTargetIdx) {
+                ty = -dragSlotSpan;
+            } else if (dragOrigIdx > dragTargetIdx && i >= dragTargetIdx && i < dragOrigIdx) {
+                ty = dragSlotSpan;
+            }
+            child.animate().cancel();
+            child.animate().translationY(ty).setDuration(140L).setInterpolator(easeOut).start();
+        }
+    }
+
+    private void finishDrag() {
+        if (!dragging || dragGhost == null || dragView == null) {
+            cleanupDragOverlay();
+            return;
+        }
+        dragging = false;
+        settling = true;
+        autoScrollSpeedPx = 0;
+        dragHandler.removeCallbacks(autoScrollTick);
+
+        final int orig = dragOrigIdx;
+        final int target = dragTargetIdx;
+        final String tok = dragToken;
+        final View view = dragView;
+        final ImageView ghost = dragGhost;
+
+        // Calculate exact landing Y in outer coordinates so ghost settles seamlessly onto slot
+        float targetTopInContainer = 0f;
+        int slot = 0;
+        int count = fieldsContainer.getChildCount();
+        for (int i = 0; i < count; i++) {
+            if (i == orig) continue;
+            if (slot == target) break;
+            targetTopInContainer += slotSpan(fieldsContainer.getChildAt(i));
+            slot++;
+        }
+        int[] contLoc = new int[2];
+        int[] outerLoc = new int[2];
+        fieldsContainer.getLocationInWindow(contLoc);
+        outer.getLocationInWindow(outerLoc);
+        float settleY = (contLoc[1] - outerLoc[1]) + targetTopInContainer;
+
+        ghost.animate()
+                .translationY(settleY)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(145L)
+                .setInterpolator(easeOut)
+                .withEndAction(() -> {
+                    // Single atomic structural reorder after animation — ZERO flicker!
+                    int n = fieldsContainer.getChildCount();
+                    for (int i = 0; i < n; i++) {
+                        View c = fieldsContainer.getChildAt(i);
+                        c.animate().cancel();
+                        c.setTranslationY(0f);
+                    }
+                    if (orig != target && tok != null && orig >= 0 && target >= 0 && target < orderedTokens.size()) {
+                        orderedTokens.remove(orig);
+                        orderedTokens.add(target, tok);
+                        fieldsContainer.removeView(view);
+                        fieldsContainer.addView(view, target);
+                    }
+                    view.setVisibility(View.VISIBLE);
+                    updateArrowStates();
+                    cleanupDragOverlay();
+                    settling = false;
+                })
+                .start();
+    }
+
+    private void cleanupDragOverlay() {
+        autoScrollSpeedPx = 0;
+        dragHandler.removeCallbacks(autoScrollTick);
+        dragging = false;
+        if (scroll != null) {
+            scroll.requestDisallowInterceptTouchEvent(false);
+            if (scroll.getParent() != null) scroll.getParent().requestDisallowInterceptTouchEvent(false);
+        }
+        if (dragView != null) dragView.setVisibility(View.VISIBLE);
+        if (dragGhost != null && outer != null) outer.removeView(dragGhost);
+        dragGhost = null;
+        if (dragBitmap != null && !dragBitmap.isRecycled()) dragBitmap.recycle();
+        dragBitmap = null;
+        dragView = null;
+        dragToken = null;
+    }
+
+    private static int slotSpan(View v) {
+        int h = v.getHeight();
+        ViewGroup.LayoutParams raw = v.getLayoutParams();
+        if (raw instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) raw;
+            return h + mlp.topMargin + mlp.bottomMargin;
+        }
+        return h;
     }
 
     private void registerTokenCard(String token, View card) {
@@ -507,8 +804,14 @@ public final class EntryEditActivity extends Activity {
         final CustomFieldDraft d = new CustomFieldDraft(key, prot);
         final String token = CUSTOM_PREFIX + d.id;
 
-        LinearLayout card = UiKit.card(this, theme, false);
+        final LinearLayout card = UiKit.card(this, theme, false);
         LinearLayout header = UiKit.hbox(this);
+
+        View grip = makeDragHandle(token, card);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(dp(34), dp(34));
+        glp.rightMargin = dp(6);
+        header.addView(grip, glp);
+
         LinearLayout titleWrap = UiKit.vbox(this);
         d.tvKey = UiKit.mono(this, d.key.toUpperCase(Locale.getDefault()), 10.5f, theme.accent, true);
         d.tvBadges = UiKit.mono(this, "", 9.5f, theme.secondary, false);
@@ -516,9 +819,8 @@ public final class EntryEditActivity extends Activity {
         titleWrap.addView(d.tvBadges);
         header.addView(titleWrap, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        d.btnUp = UiKit.iconButton(this, VectorIconView.ICON_ARROW_UP, theme.textDim, 30, v -> moveToken(token, -1));
-        d.btnDown = UiKit.iconButton(this, VectorIconView.ICON_ARROW_DOWN, theme.textDim, 30, v -> moveToken(token, 1));
-        // Custom tag-with-3-dots action menu button!
+        d.btnUp = UiKit.iconButton(this, VectorIconView.ICON_ARROW_UP, theme.textDim, 30, v -> moveTokenAnimated(token, -1));
+        d.btnDown = UiKit.iconButton(this, VectorIconView.ICON_ARROW_DOWN, theme.textDim, 30, v -> moveTokenAnimated(token, 1));
         View btnActions = UiKit.iconButton(this, VectorIconView.ICON_TAG_MORE, theme.accent, 34,
                 v -> showCustomFieldDialog(d, token, false));
         header.addView(d.btnUp);
@@ -526,12 +828,15 @@ public final class EntryEditActivity extends Activity {
         header.addView(btnActions);
         tokenArrows.put(token, new View[]{ d.btnUp, d.btnDown });
 
-        d.etVal = UiKit.multilineInput(this, theme, getString(R.string.hint_field_value), 2, prot);
+        // Bounded multiline box with internal scroll + ▲/▼ scroll indicator!
+        d.valBox = UiKit.multilineField(this, theme, getString(R.string.hint_field_value), 2, 5, prot);
+        d.etVal = d.valBox.editText();
         d.etVal.setText(value == null ? "" : value);
+        d.valBox.refreshIndicator();
 
-        card.addView(header, UiKit.matchWrap(0, UiKit.dp(this, 6)));
-        card.addView(d.etVal);
-        card.setLayoutParams(UiKit.matchWrap(0, UiKit.dp(this, 10)));
+        card.addView(header, UiKit.matchWrap(0, dp(6)));
+        card.addView(d.valBox);
+        card.setLayoutParams(UiKit.matchWrap(0, dp(10)));
         d.card = card;
 
         refreshCustomCardVisuals(d);
@@ -545,8 +850,8 @@ public final class EntryEditActivity extends Activity {
         d.tvKey.setText(d.key.toUpperCase(Locale.getDefault()));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(d.pendingDelete ? VaultTheme.withAlpha(theme.danger, theme.isDark ? 26 : 16) : theme.surface);
-        bg.setCornerRadius(UiKit.dp(this, 14));
-        bg.setStroke(Math.max(1, UiKit.dp(this, d.pendingDelete ? 1.5f : 1f)),
+        bg.setCornerRadius(dp(14));
+        bg.setStroke(Math.max(1, dp(d.pendingDelete ? 1.5f : 1f)),
                 d.pendingDelete ? theme.danger : theme.border);
         d.card.setBackground(bg);
 
@@ -554,19 +859,20 @@ public final class EntryEditActivity extends Activity {
             d.tvBadges.setText(getString(R.string.label_field_delete_pending_save));
             d.tvBadges.setTextColor(theme.danger);
             d.tvBadges.setVisibility(View.VISIBLE);
-            d.etVal.setAlpha(0.55f);
-            d.etVal.setEnabled(false);
+            d.valBox.setAlpha(0.55f);
+            d.valBox.setEnabled(false);
         } else if (d.prot) {
             d.tvBadges.setText("● " + getString(R.string.label_protected));
             d.tvBadges.setTextColor(theme.secondary);
             d.tvBadges.setVisibility(View.VISIBLE);
-            d.etVal.setAlpha(1f);
-            d.etVal.setEnabled(true);
+            d.valBox.setAlpha(1f);
+            d.valBox.setEnabled(true);
         } else {
             d.tvBadges.setVisibility(View.GONE);
-            d.etVal.setAlpha(1f);
-            d.etVal.setEnabled(true);
+            d.valBox.setAlpha(1f);
+            d.valBox.setEnabled(true);
         }
+        d.valBox.refreshIndicator();
     }
 
     private void showAddCustomFieldDialog() {
@@ -574,33 +880,27 @@ public final class EntryEditActivity extends Activity {
         showCustomFieldDialog(temp, null, true);
     }
 
-    /**
-     * Custom field dialog (triggered by ICON_TAG_MORE or + Add Field):
-     * - Edit key & multiline value
-     * - Protect toggle (AUTOMATICALLY disabled while Trash is armed!)
-     * - 2-stage Trash: 1st click arms delete, 2nd click disarms keeping other edits;
-     *   actual deletion/edit only happens on OK!
-     */
     private void showCustomFieldDialog(final CustomFieldDraft target, final String existingToken, final boolean isNew) {
         if (!UiKit.isAlive(this)) return;
-        ScrollView scroll = new ScrollView(this);
+        ScrollView dlgScroll = new ScrollView(this);
         LinearLayout body = UiKit.vbox(this);
-        int p = UiKit.dp(this, 20);
-        body.setPadding(p, UiKit.dp(this, 10), p, dp(8));
+        int p = dp(20);
+        body.setPadding(p, dp(10), p, dp(8));
 
         body.addView(UiKit.mono(this, getString(R.string.hint_field_name).toUpperCase(Locale.getDefault()),
                 10f, theme.accent, true));
         final EditText ek = UiKit.input(this, theme, getString(R.string.hint_field_name), false);
         ek.setText(target.key);
-        body.addView(ek, UiKit.matchWrap(UiKit.dp(this, 4), UiKit.dp(this, 12)));
+        body.addView(ek, UiKit.matchWrap(dp(4), dp(12)));
 
         body.addView(UiKit.mono(this, getString(R.string.hint_field_value).toUpperCase(Locale.getDefault()),
                 10f, theme.accent, true));
-        final EditText ev = UiKit.multilineInput(this, theme, getString(R.string.hint_field_value), 3, target.prot);
+        final UiKit.MultilineBox evBox = UiKit.multilineField(this, theme, getString(R.string.hint_field_value), 3, 6, target.prot);
+        final EditText ev = evBox.editText();
         if (!isNew && target.etVal != null) ev.setText(target.etVal.getText().toString());
-        body.addView(ev, UiKit.matchWrap(UiKit.dp(this, 4), UiKit.dp(this, 14)));
+        evBox.refreshIndicator();
+        body.addView(evBox, UiKit.matchWrap(dp(4), dp(14)));
 
-        // Protect toggle row (locked when Trash is armed!)
         final boolean[] trashArmed = { !isNew && target.pendingDelete };
         final LinearLayout protCard = UiKit.card(this, theme, false);
         LinearLayout protRow = UiKit.hbox(this);
@@ -614,9 +914,8 @@ public final class EntryEditActivity extends Activity {
         swProt.setChecked(target.prot);
         protRow.addView(swProt);
         protCard.addView(protRow);
-        body.addView(protCard, UiKit.matchWrap(0, UiKit.dp(this, 10)));
+        body.addView(protCard, UiKit.matchWrap(0, dp(10)));
 
-        // 2-stage Trash selector card (only for existing fields)
         final LinearLayout trashCard = UiKit.card(this, theme, true);
         final TextView trashTitle = UiKit.text(this, "", 13.5f, theme.danger, true);
         final TextView trashWarn = UiKit.text(this, getString(R.string.label_field_delete_armed), 11.5f, theme.textDim, false);
@@ -625,8 +924,8 @@ public final class EntryEditActivity extends Activity {
             if (trashArmed[0]) {
                 GradientDrawable dBg = new GradientDrawable();
                 dBg.setColor(VaultTheme.withAlpha(theme.danger, theme.isDark ? 42 : 26));
-                dBg.setCornerRadius(UiKit.dp(this, 14));
-                dBg.setStroke(Math.max(1, UiKit.dp(this, 1.5f)), theme.danger);
+                dBg.setCornerRadius(dp(14));
+                dBg.setStroke(Math.max(1, dp(1.5f)), theme.danger);
                 trashCard.setBackground(dBg);
                 trashTitle.setText(R.string.label_field_delete_disarm);
                 trashWarn.setVisibility(View.VISIBLE);
@@ -634,7 +933,8 @@ public final class EntryEditActivity extends Activity {
                 protCard.setAlpha(0.45f);
                 protSub.setVisibility(View.VISIBLE);
                 ek.setEnabled(false);
-                ev.setEnabled(false);
+                evBox.setEnabled(false);
+                evBox.setAlpha(0.5f);
             } else {
                 trashCard.setBackground(theme.cardBg(this, 14));
                 trashTitle.setText(R.string.label_field_delete_arm);
@@ -643,44 +943,44 @@ public final class EntryEditActivity extends Activity {
                 protCard.setAlpha(1f);
                 protSub.setVisibility(View.GONE);
                 ek.setEnabled(true);
-                ev.setEnabled(true);
+                evBox.setEnabled(true);
+                evBox.setAlpha(1f);
             }
         };
 
         if (!isNew) {
             LinearLayout tr = UiKit.hbox(this);
-            LinearLayout.LayoutParams tip = new LinearLayout.LayoutParams(UiKit.dp(this, 22), UiKit.dp(this, 22));
-            tip.rightMargin = UiKit.dp(this, 12);
+            LinearLayout.LayoutParams tip = new LinearLayout.LayoutParams(dp(22), dp(22));
+            tip.rightMargin = dp(12);
             tr.addView(trashIcon, tip);
             LinearLayout tTxt = UiKit.vbox(this);
             tTxt.addView(trashTitle);
-            tTxt.addView(trashWarn, UiKit.matchWrap(UiKit.dp(this, 3), 0));
+            tTxt.addView(trashWarn, UiKit.matchWrap(dp(3), 0));
             tr.addView(tTxt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             trashCard.addView(tr);
             trashCard.setOnClickListener(v -> {
                 trashArmed[0] = !trashArmed[0];
                 refreshTrashUi.run();
             });
-            body.addView(trashCard, UiKit.matchWrap(0, UiKit.dp(this, 8)));
+            body.addView(trashCard, UiKit.matchWrap(0, dp(8)));
 
-            // Move buttons inside dialog for extra accessibility
             LinearLayout moveRow = UiKit.hbox(this);
             Button bUp = UiKit.secondaryBtn(this, theme, "↑ " + getString(R.string.label_move_up));
             Button bDown = UiKit.secondaryBtn(this, theme, "↓ " + getString(R.string.label_move_down));
-            bUp.setOnClickListener(v -> moveToken(existingToken, -1));
-            bDown.setOnClickListener(v -> moveToken(existingToken, 1));
+            bUp.setOnClickListener(v -> moveTokenAnimated(existingToken, -1));
+            bDown.setOnClickListener(v -> moveTokenAnimated(existingToken, 1));
             LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            mlp.rightMargin = UiKit.dp(this, 8);
+            mlp.rightMargin = dp(8);
             moveRow.addView(bUp, mlp);
             moveRow.addView(bDown, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            body.addView(moveRow, UiKit.matchWrap(UiKit.dp(this, 4), 0));
+            body.addView(moveRow, UiKit.matchWrap(dp(4), 0));
         }
         refreshTrashUi.run();
 
-        scroll.addView(body);
+        dlgScroll.addView(body);
         UiKit.safeShow(this, UiKit.dialog(this, theme)
                 .setTitle(isNew ? R.string.btn_add_field : R.string.label_field_actions)
-                .setView(scroll)
+                .setView(dlgScroll)
                 .setPositiveButton(R.string.btn_ok, (d, w) -> {
                     if (isNew) {
                         String newKey = ek.getText().toString().trim();
@@ -690,7 +990,7 @@ public final class EntryEditActivity extends Activity {
                         }
                         String tok = createCustomFieldCard(newKey, ev.getText().toString(), swProt.isChecked());
                         orderedTokens.add(tok);
-                        renderOrderedFields();
+                        renderOrderedFields(false);
                     } else {
                         if (trashArmed[0]) {
                             target.pendingDelete = true;
@@ -707,19 +1007,56 @@ public final class EntryEditActivity extends Activity {
                 .setNegativeButton(R.string.btn_cancel, null));
     }
 
-    private int dp(int v) { return UiKit.dp(this, v); }
+    private int dp(float v) { return UiKit.dp(this, v); }
 
-    private void moveToken(String token, int delta) {
+    /**
+     * Smooth fluid swap animation for ↑/↓ buttons (eliminates visual teleportation!).
+     */
+    private void moveTokenAnimated(String token, int delta) {
+        if (dragging || settling) return;
         int idx = orderedTokens.indexOf(token);
         if (idx < 0) return;
         int next = idx + delta;
         if (next < 0 || next >= orderedTokens.size()) return;
+
+        final View moving = tokenCards.get(token);
+        final View displaced = tokenCards.get(orderedTokens.get(next));
+        if (moving == null || displaced == null) return;
+
+        final int oldMovingTop = moving.getTop();
+        final int oldDisplacedTop = displaced.getTop();
+
         orderedTokens.set(idx, orderedTokens.get(next));
         orderedTokens.set(next, token);
-        renderOrderedFields();
+        renderOrderedFields(false);
+
+        fieldsContainer.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                fieldsContainer.getViewTreeObserver().removeOnPreDrawListener(this);
+                int dyMoving = oldMovingTop - moving.getTop();
+                int dyDisplaced = oldDisplacedTop - displaced.getTop();
+                moving.animate().cancel();
+                displaced.animate().cancel();
+                moving.setTranslationY(dyMoving);
+                displaced.setTranslationY(dyDisplaced);
+                moving.setElevation(dp(6));
+                moving.animate()
+                        .translationY(0f)
+                        .setDuration(210L)
+                        .setInterpolator(easeOut)
+                        .withEndAction(() -> moving.setElevation(0f))
+                        .start();
+                displaced.animate()
+                        .translationY(0f)
+                        .setDuration(210L)
+                        .setInterpolator(easeOut)
+                        .start();
+                return true;
+            }
+        });
     }
 
-    private void renderOrderedFields() {
+    private void renderOrderedFields(boolean preserveTranslations) {
         if (fieldsContainer == null) return;
         fieldsContainer.removeAllViews();
         for (int i = 0; i < orderedTokens.size(); i++) {
@@ -727,8 +1064,15 @@ public final class EntryEditActivity extends Activity {
             View card = tokenCards.get(tok);
             if (card == null) continue;
             if (card.getParent() instanceof ViewGroup) ((ViewGroup) card.getParent()).removeView(card);
+            if (!preserveTranslations) card.setTranslationY(0f);
             fieldsContainer.addView(card);
-            View[] arrows = tokenArrows.get(tok);
+        }
+        updateArrowStates();
+    }
+
+    private void updateArrowStates() {
+        for (int i = 0; i < orderedTokens.size(); i++) {
+            View[] arrows = tokenArrows.get(orderedTokens.get(i));
             if (arrows != null && arrows.length == 2) {
                 boolean canUp = i > 0;
                 boolean canDown = i < orderedTokens.size() - 1;
@@ -743,10 +1087,9 @@ public final class EntryEditActivity extends Activity {
     private Button expiryChip(int labelRes, final int calField, final int amount) {
         Button b = UiKit.secondaryBtn(this, theme, getString(labelRes));
         b.setTextSize(12.5f);
-        b.setMinimumHeight(UiKit.dp(this, 40));
-        b.setPadding(UiKit.dp(this, 8), UiKit.dp(this, 6), UiKit.dp(this, 8), UiKit.dp(this, 6));
+        b.setMinimumHeight(dp(40));
+        b.setPadding(dp(8), dp(6), dp(8), dp(6));
         b.setOnClickListener(v -> {
-            // ALWAYS read fresh device clock & exact current hour:minute on every tap!
             expiryMs = UiKit.expiryFromNow(calField, amount);
             cbExpires.setChecked(true);
             btnExpiry.setText(formatExpiry());
@@ -756,7 +1099,7 @@ public final class EntryEditActivity extends Activity {
 
     private LinearLayout.LayoutParams chipLp(boolean rightMargin) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        if (rightMargin) lp.rightMargin = UiKit.dp(this, 8);
+        if (rightMargin) lp.rightMargin = dp(8);
         return lp;
     }
 
@@ -786,7 +1129,7 @@ public final class EntryEditActivity extends Activity {
                 refreshDraftAttachments();
             }));
             row.addView(inner);
-            attContainer.addView(row, UiKit.matchWrap(0, UiKit.dp(this, 8)));
+            attContainer.addView(row, UiKit.matchWrap(0, dp(8)));
         }
     }
 
@@ -899,7 +1242,6 @@ public final class EntryEditActivity extends Activity {
             entryUuid = entry.childText("UUID", "");
         }
 
-        // Commit staged custom / category icon ONLY now
         String finalCustomIcon = customIconUuid;
         if (customIconUuid != null && customIconUuid.startsWith(DRAFT_ICON_PREFIX)) {
             DraftIcon di = pendingIcons.get(customIconUuid);
@@ -940,7 +1282,6 @@ public final class EntryEditActivity extends Activity {
             }
         }
 
-        // Replace custom fields ONLY (preserve standard + all OTP fields!)
         for (int i = entry.children.size() - 1; i >= 0; i--) {
             XmlNode c = entry.children.get(i);
             if (!"String".equals(c.name)) continue;
@@ -964,7 +1305,6 @@ public final class EntryEditActivity extends Activity {
                 finalOrder.add(tok);
             }
         }
-        // Cross-app compatible field ordering in Entry/CustomData
         boolean isDefaultOrder = finalOrder.size() == STD_FIELDS.length;
         if (isDefaultOrder) {
             for (int i = 0; i < STD_FIELDS.length; i++) {
@@ -974,7 +1314,6 @@ public final class EntryEditActivity extends Activity {
         if (isDefaultOrder) KdbxDatabase.setEntryFieldOrder(entry, null);
         else KdbxDatabase.setEntryFieldOrder(entry, finalOrder);
 
-        // Commit staged attachment additions & deletions ONLY now
         if (attachmentsDirty) {
             Set<String> keptOrig = new HashSet<String>();
             for (DraftAttachment a : draftAttachments) {
@@ -1100,6 +1439,10 @@ public final class EntryEditActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (dragging || settling) {
+            finishDrag();
+            return;
+        }
         if (!hasUnsavedChanges()) {
             finish();
             UiKit.slideBack(this);

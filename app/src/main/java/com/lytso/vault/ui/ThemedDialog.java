@@ -153,20 +153,30 @@ public final class ThemedDialog extends Dialog {
             }
 
             if (items != null && items.length > 0) {
+                boolean hasHeader = (title != null && title.length() > 0) || (message != null && message.length() > 0);
                 ScrollView sv = new ScrollView(ctx);
                 LinearLayout list = UiKit.vbox(ctx);
-                list.setPadding(UiKit.dp(ctx, 10), UiKit.dp(ctx, 2), UiKit.dp(ctx, 10), UiKit.dp(ctx, hasButtons ? 8 : 14));
+                // Generous top/bottom/side inset when headerless so rounded corners never crowd the first item!
+                list.setPadding(
+                        UiKit.dp(ctx, 14),
+                        UiKit.dp(ctx, hasHeader ? 4 : 16),
+                        UiKit.dp(ctx, 14),
+                        UiKit.dp(ctx, hasButtons ? 10 : 16)
+                );
                 for (int i = 0; i < items.length; i++) {
                     final int idx = i;
                     LinearLayout row = UiKit.hbox(ctx);
                     row.setMinimumHeight(UiKit.dp(ctx, 48));
-                    row.setPadding(UiKit.dp(ctx, 14), UiKit.dp(ctx, 10), UiKit.dp(ctx, 14), UiKit.dp(ctx, 10));
+                    row.setPadding(UiKit.dp(ctx, 16), UiKit.dp(ctx, 11), UiKit.dp(ctx, 16), UiKit.dp(ctx, 11));
                     boolean isSel = singleChoice && i == checkedItem;
                     GradientDrawable rowBg = new GradientDrawable();
                     rowBg.setColor(isSel ? theme.accentSoft : 0x00000000);
-                    rowBg.setCornerRadius(UiKit.dp(ctx, 12));
+                    rowBg.setCornerRadius(UiKit.dp(ctx, 14));
+                    GradientDrawable mask = new GradientDrawable();
+                    mask.setColor(0xFFFFFFFF);
+                    mask.setCornerRadius(UiKit.dp(ctx, 14));
                     row.setBackground(new RippleDrawable(
-                            ColorStateList.valueOf(VaultTheme.withAlpha(theme.accent, 45)), rowBg, rowBg));
+                            ColorStateList.valueOf(VaultTheme.withAlpha(theme.accent, 45)), rowBg, mask));
 
                     if (singleChoice) {
                         View dot = makeRadioDot(ctx, theme, isSel);
@@ -181,7 +191,7 @@ public final class ThemedDialog extends Dialog {
                         ThemedDialog d = dlgHold[0];
                         if (itemsListener != null && d != null) itemsListener.onClick(d, idx);
                     });
-                    list.addView(row, UiKit.matchWrap(UiKit.dp(ctx, 1), UiKit.dp(ctx, 1)));
+                    list.addView(row, UiKit.matchWrap(UiKit.dp(ctx, 2), UiKit.dp(ctx, 2)));
                 }
                 sv.addView(list);
                 LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(

@@ -1197,16 +1197,22 @@ public final class VaultActivity extends Activity {
         final KdbxDatabase db = VaultSession.database;
         if (db == null || group == null) return;
         final boolean inRb = db.isInRecycleBin(group);
+        final String displayName = UiKit.displayGroupName(this, db, group);
+        if (inRb) {
+            showRecycleBinSheet(displayName,
+                    () -> confirmRestoreGroup(group, displayName),
+                    () -> confirmDeleteGroupForever(group));
+            return;
+        }
         String[] opts = {
             getString(R.string.btn_open_vault),
             getString(R.string.menu_category_info),
             getString(R.string.btn_edit_group),
             getString(R.string.btn_move),
-            getString(inRb ? R.string.btn_restore : R.string.btn_delete),
-            getString(R.string.btn_delete_forever)
+            getString(R.string.btn_delete)
         };
         UiKit.safeShow(this, UiKit.dialog(this, theme)
-                .setTitle(UiKit.displayGroupName(this, db, group))
+                .setTitle(displayName)
                 .setItems(opts, (d, w) -> {
                     if (VaultSession.database == null) return;
                     if (w == 0) { groupUuidStack.add(group.childText("UUID", "")); refreshData(); }
@@ -1225,12 +1231,19 @@ public final class VaultActivity extends Activity {
                         if (AppPrefs.isAutoSave(VaultActivity.this)) saveNow();
                         refreshData();
                     });
-                    else if (w == 4) {
-                        if (inRb) db.restoreFromRecycleBin(group);
-                        else db.deleteGroup(group, false);
-                        if (AppPrefs.isAutoSave(VaultActivity.this)) saveNow();
-                        refreshData();
-                    } else confirmDeleteGroupForever(group);
+                    else {
+                        boolean rbOn = db.isRecycleBinEnabled();
+                        UiKit.safeShow(this, UiKit.dialog(this, theme)
+                                .setMessage(getString(rbOn ? R.string.label_delete_group_move_recycle_confirm
+                                        : R.string.label_delete_group_confirm, displayName))
+                                .setPositiveButton(R.string.btn_delete, (d2, w2) -> {
+                                    if (VaultSession.database == null) return;
+                                    db.deleteGroup(group, false);
+                                    if (AppPrefs.isAutoSave(VaultActivity.this)) saveNow();
+                                    refreshData();
+                                })
+                                .setNegativeButton(R.string.btn_cancel, null));
+                    }
                 }));
     }
 
@@ -1238,6 +1251,13 @@ public final class VaultActivity extends Activity {
         final KdbxDatabase db = VaultSession.database;
         if (db == null || entry == null) return;
         final boolean inRb = db.isInRecycleBin(entry);
+        final String displayName = UiKit.displayEntryTitle(this, entry);
+        if (inRb) {
+            showRecycleBinSheet(displayName,
+                    () -> confirmRestoreEntry(entry, displayName),
+                    () -> confirmDeleteEntryForever(entry, displayName));
+            return;
+        }
         String[] opts = {
             getString(R.string.btn_copy_user),
             getString(R.string.btn_copy_pass),
@@ -1246,10 +1266,10 @@ public final class VaultActivity extends Activity {
             getString(R.string.btn_save_as_template),
             getString(R.string.btn_move),
             getString(R.string.btn_copy_to_group),
-            getString(inRb ? R.string.btn_restore : R.string.btn_delete)
+            getString(R.string.btn_delete)
         };
         UiKit.safeShow(this, UiKit.dialog(this, theme)
-                .setTitle(UiKit.displayEntryTitle(this, entry))
+                .setTitle(displayName)
                 .setItems(opts, (d, w) -> {
                     if (VaultSession.database == null) return;
                     if (w == 0) ClipboardGuard.copySensitive(VaultActivity.this,
@@ -1283,12 +1303,119 @@ public final class VaultActivity extends Activity {
                         refreshData();
                     });
                     else {
-                        if (inRb) db.restoreFromRecycleBin(entry);
-                        else db.deleteEntry(entry, false);
-                        if (AppPrefs.isAutoSave(VaultActivity.this)) saveNow();
-                        refreshData();
+                        boolean rbOn = db.isRecycleBinEnabled();
+                        UiKit.safeShow(this, UiKit.dialog(this, theme)
+                                .setMessage(getString(rbOn ? R.string.label_delete_move_recycle_confirm
+                                        : R.string.label_delete_entry_confirm, displayName))
+                                .setPositiveButton(R.string.btn_delete, (d2, w2) -> {
+                                    if (VaultSession.database == null) return;
+                                    db.deleteEntry(entry, false);
+                                    if (AppPrefs.isAutoSave(VaultActivity.this)) saveNow();
+                                    refreshData();
+                                })
+                                .setNegativeButton(R.string.btn_cancel, null));
                     }
                 }));
+    }
+
+    /**
+     * Dedicated Recycle Bin action sheet separating safe Restore from destructive Delete permanently
+     * with generous vertical space so thumbs never mis-tap!
+     */
+    private void showRecycleBinSheet(String title, final Runnable onRestore, final Runnable onDeleteForever) {
+        LinearLayout box = UiKit.vbox(this);
+        box.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 4), UiKit.dp(this, 16), UiKit.dp(this, 14));
+
+        TextView note = UiKit.text(this, getString(R.string.label_recycle_actions_note), 12.5f, theme.textDim, false);
+        box.addView(note, UiKit.matchWrap(0, UiKit.dp(this, 14)));
+
+        final ThemedDialog[] hold = new ThemedDialog[1];
+
+        LinearLayout restoreRow = UiKit.hbox(this);
+        restoreRow.setMinimumHeight(UiKit.dp(this, 54));
+        restoreRow.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 12), UiKit.dp(this, 16), UiKit.dp(this, 12));
+        GradientDrawable rBg = new GradientDrawable();
+        rBg.setColor(theme.accentSoft);
+        rBg.setCornerRadius(UiKit.dp(this, 14));
+        rBg.setStroke(Math.max(1, UiKit.dp(this, 1)), VaultTheme.withAlpha(theme.accent, 110));
+        restoreRow.setBackground(new RippleDrawable(
+                ColorStateList.valueOf(VaultTheme.withAlpha(theme.accent, 45)), rBg, rBg));
+        VectorIconView rIc = new VectorIconView(this, VectorIconView.ICON_REFRESH, theme.accent);
+        LinearLayout.LayoutParams rip = new LinearLayout.LayoutParams(UiKit.dp(this, 21), UiKit.dp(this, 21));
+        rip.rightMargin = UiKit.dp(this, 14);
+        restoreRow.addView(rIc, rip);
+        restoreRow.addView(UiKit.text(this, getString(R.string.btn_restore), 15f, theme.accent, true));
+        restoreRow.setOnClickListener(v -> {
+            if (hold[0] != null) hold[0].dismiss();
+            onRestore.run();
+        });
+        box.addView(restoreRow, UiKit.matchWrap(0, UiKit.dp(this, 16)));
+
+        box.addView(UiKit.divider(this, theme));
+
+        LinearLayout delRow = UiKit.hbox(this);
+        delRow.setMinimumHeight(UiKit.dp(this, 52));
+        delRow.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 12), UiKit.dp(this, 16), UiKit.dp(this, 12));
+        GradientDrawable dBg = new GradientDrawable();
+        dBg.setColor(VaultTheme.withAlpha(theme.danger, theme.isDark ? 34 : 20));
+        dBg.setCornerRadius(UiKit.dp(this, 14));
+        dBg.setStroke(Math.max(1, UiKit.dp(this, 1)), VaultTheme.withAlpha(theme.danger, 110));
+        delRow.setBackground(new RippleDrawable(
+                ColorStateList.valueOf(VaultTheme.withAlpha(theme.danger, 45)), dBg, dBg));
+        VectorIconView dIc = new VectorIconView(this, VectorIconView.ICON_TRASH, theme.danger);
+        LinearLayout.LayoutParams dip = new LinearLayout.LayoutParams(UiKit.dp(this, 21), UiKit.dp(this, 21));
+        dip.rightMargin = UiKit.dp(this, 14);
+        delRow.addView(dIc, dip);
+        delRow.addView(UiKit.text(this, getString(R.string.btn_delete_forever), 14.5f, theme.danger, true));
+        delRow.setOnClickListener(v -> {
+            if (hold[0] != null) hold[0].dismiss();
+            onDeleteForever.run();
+        });
+        box.addView(delRow, UiKit.matchWrap(UiKit.dp(this, 16), 0));
+
+        hold[0] = UiKit.safeShow(this, UiKit.dialog(this, theme)
+                .setTitle(title)
+                .setView(box)
+                .setNegativeButton(R.string.btn_cancel, null));
+    }
+
+    private void confirmRestoreGroup(final XmlNode group, String displayName) {
+        UiKit.safeShow(this, UiKit.dialog(this, theme)
+                .setTitle(R.string.btn_restore)
+                .setMessage(getString(R.string.label_restore_group_confirm, displayName))
+                .setPositiveButton(R.string.btn_restore, (d, w) -> {
+                    if (VaultSession.database == null) return;
+                    VaultSession.database.restoreFromRecycleBin(group);
+                    if (AppPrefs.isAutoSave(VaultActivity.this)) saveNow();
+                    refreshData();
+                })
+                .setNegativeButton(R.string.btn_cancel, null));
+    }
+
+    private void confirmRestoreEntry(final XmlNode entry, String displayName) {
+        UiKit.safeShow(this, UiKit.dialog(this, theme)
+                .setTitle(R.string.btn_restore)
+                .setMessage(getString(R.string.label_restore_entry_confirm, displayName))
+                .setPositiveButton(R.string.btn_restore, (d, w) -> {
+                    if (VaultSession.database == null) return;
+                    VaultSession.database.restoreFromRecycleBin(entry);
+                    if (AppPrefs.isAutoSave(VaultActivity.this)) saveNow();
+                    refreshData();
+                })
+                .setNegativeButton(R.string.btn_cancel, null));
+    }
+
+    private void confirmDeleteEntryForever(final XmlNode entry, String displayName) {
+        UiKit.safeShow(this, UiKit.dialog(this, theme)
+                .setTitle(R.string.btn_delete_forever)
+                .setMessage(getString(R.string.label_delete_forever_entry_confirm, displayName))
+                .setPositiveButton(R.string.btn_delete_forever, (d, w) -> {
+                    if (VaultSession.database == null) return;
+                    VaultSession.database.deleteEntry(entry, true);
+                    if (AppPrefs.isAutoSave(VaultActivity.this)) saveNow();
+                    refreshData();
+                })
+                .setNegativeButton(R.string.btn_cancel, null));
     }
 
     private interface GroupPickCb { void onPicked(XmlNode target); }
@@ -1322,9 +1449,10 @@ public final class VaultActivity extends Activity {
 
     private void confirmDeleteGroupForever(final XmlNode g) {
         UiKit.safeShow(this, UiKit.dialog(this, theme)
-                .setMessage(getString(R.string.label_delete_group_confirm,
+                .setTitle(R.string.btn_delete_forever)
+                .setMessage(getString(R.string.label_delete_forever_group_confirm,
                         UiKit.displayGroupName(this, VaultSession.database, g)))
-                .setPositiveButton(R.string.btn_delete, (d, w) -> {
+                .setPositiveButton(R.string.btn_delete_forever, (d, w) -> {
                     if (VaultSession.database == null) return;
                     VaultSession.database.deleteGroup(g, true);
                     if (AppPrefs.isAutoSave(VaultActivity.this)) saveNow();

@@ -15,21 +15,29 @@ import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.SystemClock;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.Layout;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
@@ -194,6 +202,11 @@ public final class UiKit {
 
         public SelectorField(final Activity a, final VaultTheme t, final String[] options,
                              int initial, final ChoiceCallback cb) {
+            this(a, t, "", options, initial, cb);
+        }
+
+        public SelectorField(final Activity a, final VaultTheme t, final String dialogTitle,
+                             final String[] options, int initial, final ChoiceCallback cb) {
             super(a);
             this.options = options;
             this.selectedIndex = (initial >= 0 && initial < options.length) ? initial : 0;
@@ -220,7 +233,7 @@ public final class UiKit {
 
             setOnClickListener(v -> {
                 if (!isAlive(a)) return;
-                choiceDialog(a, t, "", options, selectedIndex, idx -> {
+                choiceDialog(a, t, dialogTitle == null ? "" : dialogTitle, options, selectedIndex, idx -> {
                     setSelection(idx, true);
                 });
             });
@@ -241,7 +254,12 @@ public final class UiKit {
 
     public static SelectorField selectorField(Activity a, VaultTheme t, String[] options,
                                               int initial, ChoiceCallback cb) {
-        return new SelectorField(a, t, options, initial, cb);
+        return new SelectorField(a, t, "", options, initial, cb);
+    }
+
+    public static SelectorField selectorField(Activity a, VaultTheme t, String dialogTitle,
+                                              String[] options, int initial, ChoiceCallback cb) {
+        return new SelectorField(a, t, dialogTitle, options, initial, cb);
     }
 
     public static void tintPickerDialog(final android.app.AlertDialog dlg, final VaultTheme t) {
@@ -482,9 +500,227 @@ public final class UiKit {
     }
 
     /**
-     * True multiline input where Enter ALWAYS inserts a newline (Notes, recovery codes, custom fields).
+     * Bounded multiline EditText (never grows past maxLines) with smart inner scroll inside ScrollView
+     * plus a live right-edge scrollbar track & ▲/▼ position arrow indicator.
+     */
+    public static final class MultilineBox extends FrameLayout {
+        private final EditText et;
+        private final ScrollIndicatorView indicator;
+        private float lastDownY = 0f;
+
+        public MultilineBox(Context ctx, VaultTheme t, String hint, int minLines, int maxLines, boolean monoFont) {
+            super(ctx);
+            int safeMin = Math.max(1, minLines);
+            int safeMax = Math.max(safeMin, maxLines);
+
+            setBackground(t.inputBg(ctx, 12));
+            setClipToOutline(true);
+
+            et = new EditText(ctx);
+            et.setHint(hint);
+            et.setHintTextColor(t.textDim);
+            et.setTextColor(t.text);
+            et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+            et.setBackground(null);
+            et.setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 26), dp(ctx, 12));
+            et.setSingleLine(false);
+            et.setHorizontallyScrolling(false);
+            et.setMinLines(safeMin);
+            et.setMaxLines(safeMax);
+            et.setGravity(Gravity.TOP | Gravity.START);
+            et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                    | (monoFont ? InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS : InputType.TYPE_TEXT_FLAG_CAP_SENTENCES));
+            et.setImeOptions(EditorInfo.IME_FLAG_NO_ENTER_ACTION);
+            et.setVerticalScrollBarEnabled(false); // Replaced by custom crisp track + ▲/▼ arrow indicator
+            et.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
+            if (monoFont) et.setTypeface(Typeface.MONOSPACE);
+
+            addView(et, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            indicator = new ScrollIndicatorView(ctx, t, et);
+            LayoutParams ilp = new LayoutParams(dp(ctx, 20), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END);
+            ilp.topMargin = dp(ctx, 6);
+            ilp.bottomMargin = dp(ctx, 6);
+            ilp.rightMargin = dp(ctx, 3);
+            indicator.setVisibility(View.GONE);
+            addView(indicator, ilp);
+
+            et.setOnTouchListener((v, ev) -> {
+                boolean canUp = et.canScrollVertically(-1);
+                boolean canDown = et.canScrollVertically(1);
+                if (!canUp && !canDown) return false;
+                switch (ev.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        lastDownY = ev.getY();
+                        disallowAncestors(v, true);
+                        break;
+                    case MotionEvent.ACTION_MOVE: {
+                        float dy = ev.getY() - lastDownY;
+                        lastDownY = ev.getY();
+                        boolean atEdgeLeaving = (dy > 2f && !canUp) || (dy < -2f && !canDown);
+                        disallowAncestors(v, !atEdgeLeaving);
+                        break;
+                    }
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        disallowAncestors(v, false);
+                        break;
+                }
+                return false;
+            });
+
+            et.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> indicator.sync());
+            et.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+                @Override public void afterTextChanged(Editable s) { post(indicator::sync); }
+            });
+            et.addOnLayoutChangeListener((v, l, top, r, b, ol, ot, or, ob) -> indicator.sync());
+        }
+
+        public EditText editText() { return et; }
+
+        @Override
+        public void setEnabled(boolean enabled) {
+            super.setEnabled(enabled);
+            et.setEnabled(enabled);
+            indicator.setEnabled(enabled);
+        }
+
+        public void refreshIndicator() {
+            post(indicator::sync);
+        }
+
+        private static void disallowAncestors(View v, boolean disallow) {
+            ViewParent p = v.getParent();
+            int depth = 0;
+            while (p != null && depth++ < 4) {
+                p.requestDisallowInterceptTouchEvent(disallow);
+                p = p.getParent();
+            }
+        }
+    }
+
+    private static final class ScrollIndicatorView extends View {
+        private final VaultTheme t;
+        private final EditText target;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path tri = new Path();
+        private float frac = 0f;
+        private float thumbRatio = 1f;
+        private boolean canUp = false;
+        private boolean canDown = false;
+
+        ScrollIndicatorView(Context ctx, VaultTheme t, EditText target) {
+            super(ctx);
+            this.t = t;
+            this.target = target;
+            setClickable(true);
+        }
+
+        void sync() {
+            Layout lay = target.getLayout();
+            if (lay == null) {
+                setVisibility(View.GONE);
+                return;
+            }
+            int contentH = lay.getHeight();
+            int viewH = target.getHeight() - target.getTotalPaddingTop() - target.getTotalPaddingBottom();
+            if (viewH <= 0 || contentH <= viewH + 4) {
+                setVisibility(View.GONE);
+                return;
+            }
+            setVisibility(View.VISIBLE);
+            int maxScroll = Math.max(1, contentH - viewH);
+            frac = Math.max(0f, Math.min(1f, (float) target.getScrollY() / maxScroll));
+            thumbRatio = Math.max(0.18f, Math.min(0.92f, (float) viewH / contentH));
+            canUp = target.canScrollVertically(-1);
+            canDown = target.canScrollVertically(1);
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float w = getWidth();
+            float h = getHeight();
+            if (h < dp(getContext(), 28)) return;
+            float cx = w * 0.5f;
+            float arrowZone = dp(getContext(), 11);
+            float arrowHalf = dp(getContext(), 3.4f);
+            float arrowH = dp(getContext(), 3.6f);
+
+            paint.setStyle(Paint.Style.FILL);
+            // Top ▲ arrow (bright accent when scrollable up!)
+            paint.setColor(canUp ? t.accent : VaultTheme.withAlpha(t.textDim, 85));
+            tri.reset();
+            tri.moveTo(cx, dp(getContext(), 2));
+            tri.lineTo(cx - arrowHalf, dp(getContext(), 2) + arrowH);
+            tri.lineTo(cx + arrowHalf, dp(getContext(), 2) + arrowH);
+            tri.close();
+            c.drawPath(tri, paint);
+
+            // Bottom ▼ arrow (bright accent when scrollable down!)
+            paint.setColor(canDown ? t.accent : VaultTheme.withAlpha(t.textDim, 85));
+            tri.reset();
+            tri.moveTo(cx, h - dp(getContext(), 2));
+            tri.lineTo(cx - arrowHalf, h - dp(getContext(), 2) - arrowH);
+            tri.lineTo(cx + arrowHalf, h - dp(getContext(), 2) - arrowH);
+            tri.close();
+            c.drawPath(tri, paint);
+
+            // Rail track
+            float trackTop = arrowZone;
+            float trackBottom = h - arrowZone;
+            float trackH = Math.max(dp(getContext(), 10), trackBottom - trackTop);
+            float railHalf = dp(getContext(), 1.25f);
+            paint.setColor(VaultTheme.withAlpha(t.border, t.isDark ? 190 : 210));
+            c.drawRoundRect(cx - railHalf, trackTop, cx + railHalf, trackBottom, railHalf, railHalf, paint);
+
+            // Live position thumb
+            float thumbH = Math.max(dp(getContext(), 14), trackH * thumbRatio);
+            float thumbTop = trackTop + (trackH - thumbH) * frac;
+            float thumbHalf = dp(getContext(), 1.9f);
+            paint.setColor(t.accent);
+            c.drawRoundRect(cx - thumbHalf, thumbTop, cx + thumbHalf, thumbTop + thumbH, thumbHalf, thumbHalf, paint);
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent ev) {
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                Layout lay = target.getLayout();
+                if (lay != null) {
+                    int viewH = target.getHeight() - target.getTotalPaddingTop() - target.getTotalPaddingBottom();
+                    int maxScroll = Math.max(0, lay.getHeight() - viewH);
+                    int step = Math.max(dp(getContext(), 28), viewH / 2);
+                    float y = ev.getY();
+                    float h = getHeight();
+                    if (y < h * 0.30f) {
+                        target.scrollTo(0, Math.max(0, target.getScrollY() - step));
+                    } else if (y > h * 0.70f) {
+                        target.scrollTo(0, Math.min(maxScroll, target.getScrollY() + step));
+                    } else {
+                        float ratio = Math.max(0f, Math.min(1f, y / Math.max(1f, h)));
+                        target.scrollTo(0, Math.round(maxScroll * ratio));
+                    }
+                    sync();
+                }
+                return true;
+            }
+            return super.onTouchEvent(ev);
+        }
+    }
+
+    public static MultilineBox multilineField(Context ctx, VaultTheme t, String hint,
+                                              int minLines, int maxLines, boolean monoFont) {
+        return new MultilineBox(ctx, t, hint, minLines, maxLines, monoFont);
+    }
+
+    /**
+     * Bounded multiline EditText fallback (capped height + internal scroll).
      */
     public static EditText multilineInput(Context ctx, VaultTheme t, String hint, int minLines, boolean monoFont) {
+        int safeMin = Math.max(1, minLines);
+        int safeMax = Math.max(safeMin + 2, 5);
         EditText et = new EditText(ctx);
         et.setHint(hint);
         et.setHintTextColor(t.textDim);
@@ -494,8 +730,11 @@ public final class UiKit {
         et.setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12));
         et.setSingleLine(false);
         et.setHorizontallyScrolling(false);
-        et.setMaxLines(Integer.MAX_VALUE);
-        et.setMinLines(Math.max(1, minLines));
+        et.setMinLines(safeMin);
+        et.setMaxLines(safeMax);
+        et.setVerticalScrollBarEnabled(true);
+        et.setScrollbarFadingEnabled(false);
+        et.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
         et.setGravity(Gravity.TOP | Gravity.START);
         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 | (monoFont ? InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS : InputType.TYPE_TEXT_FLAG_CAP_SENTENCES));
@@ -654,13 +893,18 @@ public final class UiKit {
     public static void textDialog(Activity a, VaultTheme t, String title, String initial,
                                   boolean multiline, boolean password, final TextCallback cb) {
         if (!isAlive(a)) return;
-        final EditText et = input(a, t, "", !multiline && password);
+        final EditText et;
+        View fieldView;
         if (multiline) {
-            et.setSingleLine(false);
-            et.setMinLines(3);
-            et.setGravity(Gravity.TOP | Gravity.START);
-        } else if (password) {
-            et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            MultilineBox mb = multilineField(a, t, "", 3, 6, false);
+            et = mb.editText();
+            fieldView = mb;
+        } else {
+            et = input(a, t, "", password);
+            if (password) {
+                et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            }
+            fieldView = et;
         }
         if (initial != null) {
             et.setText(initial);
@@ -669,7 +913,7 @@ public final class UiKit {
         LinearLayout wrap = vbox(a);
         int p = dp(a, 20);
         wrap.setPadding(p, dp(a, 14), p, dp(a, 6));
-        wrap.addView(et);
+        wrap.addView(fieldView);
         safeShow(a, dialog(a, t).setTitle(title).setView(wrap)
                 .setPositiveButton(R.string.btn_save, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {

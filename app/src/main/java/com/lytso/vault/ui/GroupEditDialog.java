@@ -83,9 +83,11 @@ public final class GroupEditDialog {
         body.addView(topRow, UiKit.matchWrap(0, UiKit.dp(activity, 10)));
 
         body.addView(UiKit.mono(activity, activity.getString(R.string.label_notes), 10.5f, theme.textDim, true));
-        final EditText etNotes = UiKit.multilineInput(activity, theme, activity.getString(R.string.hint_notes), 3, false);
+        final UiKit.MultilineBox notesBox = UiKit.multilineField(activity, theme,
+                activity.getString(R.string.hint_notes), 3, 5, false);
+        final EditText etNotes = notesBox.editText();
         if (existingGroup != null) etNotes.setText(existingGroup.childText("Notes", ""));
-        body.addView(etNotes, UiKit.matchWrap(UiKit.dp(activity, 4), UiKit.dp(activity, 10)));
+        body.addView(notesBox, UiKit.matchWrap(UiKit.dp(activity, 4), UiKit.dp(activity, 10)));
 
         body.addView(UiKit.mono(activity, activity.getString(R.string.label_tags), 10.5f, theme.textDim, true));
         final EditText etTags = UiKit.input(activity, theme, activity.getString(R.string.hint_tags), false);
@@ -123,12 +125,14 @@ public final class GroupEditDialog {
             activity.getString(R.string.label_no)
         };
         body.addView(UiKit.mono(activity, activity.getString(R.string.label_searchable), 10.5f, theme.textDim, true));
-        final UiKit.SelectorField spSearch = UiKit.selectorField(activity, theme, inheritOpts,
+        final UiKit.SelectorField spSearch = UiKit.selectorField(activity, theme,
+                activity.getString(R.string.label_searchable), inheritOpts,
                 inheritIndex(existingGroup != null ? existingGroup.childText("EnableSearching", "null") : "null"), null);
         body.addView(spSearch, UiKit.matchWrap(UiKit.dp(activity, 4), UiKit.dp(activity, 10)));
 
         body.addView(UiKit.mono(activity, activity.getString(R.string.label_autotype), 10.5f, theme.textDim, true));
-        final UiKit.SelectorField spAuto = UiKit.selectorField(activity, theme, inheritOpts,
+        final UiKit.SelectorField spAuto = UiKit.selectorField(activity, theme,
+                activity.getString(R.string.label_autotype), inheritOpts,
                 inheritIndex(existingGroup != null ? existingGroup.childText("EnableAutoType", "null") : "null"), null);
         body.addView(spAuto, UiKit.matchWrap(UiKit.dp(activity, 4), UiKit.dp(activity, 10)));
 

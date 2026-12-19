@@ -758,8 +758,10 @@ open class Database {
             if (tempOut.exists()) tempOut.delete()
             Result.failure(e)
         } finally {
-            localCopy.clearAndClose()
-            remoteCopy.clearAndClose()
+            localCopy.clearIndexes()
+            localCopy.clearSensitiveData()
+            remoteCopy.clearIndexes()
+            remoteCopy.clearSensitiveData()
         }
     }
 

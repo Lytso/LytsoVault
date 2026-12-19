@@ -272,24 +272,27 @@ class VaultSnapshotRingBuffer(
         if (!actualSha.equals(meta.sha256, ignoreCase = true)) {
             throw IOException("Snapshot #$index failed SHA-256 integrity check")
         }
-        // Snapshot current active file first so even a restore is reversible
-        if (targetFile.exists() && targetFile.length() > 0L) {
-            recordSnapshot(targetFile, "pre-restore")
+        // Stage the chosen snapshot BEFORE rotating the ring buffer, otherwise restoring
+        // slot #maxSnapshots would overwrite that slot during the pre-restore backup shift.
+        val stagedFile = File(snapshotsDir, "restore_stage.tmp")
+        try {
+            AtomicVaultStorage.copyFileAtomically(
+                sourceFile = snapFile,
+                targetFile = stagedFile,
+                snapshotRingBuffer = null
+            )
+            // Snapshot current active file first so even a restore is reversible
+            if (targetFile.exists() && targetFile.length() > 0L) {
+                recordSnapshot(targetFile, "pre-restore")
+            }
+            AtomicVaultStorage.copyFileAtomically(
+                sourceFile = stagedFile,
+                targetFile = targetFile,
+                snapshotRingBuffer = null
+            )
+        } finally {
+            if (stagedFile.exists()) stagedFile.delete()
         }
-        // After shifting, locate the snapshot file again if index shifted
-        val sourceAfterBackup = File(snapshotsDir, slotFileName((index + 1).coerceAtMost(maxSnapshots)))
-        val restoreSource = if (sourceAfterBackup.exists() &&
-            SyncHashing.sha256Hex(sourceAfterBackup).equals(meta.sha256, ignoreCase = true)
-        ) {
-            sourceAfterBackup
-        } else {
-            snapFile
-        }
-        AtomicVaultStorage.copyFileAtomically(
-            sourceFile = restoreSource,
-            targetFile = targetFile,
-            snapshotRingBuffer = null
-        )
         return meta
     }
 

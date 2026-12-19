@@ -23,13 +23,11 @@
         <include domain="database" path="."/>
         <exclude domain="database" path="com.kunzisoft.keepass.database"/>
         <exclude domain="sharedpref" path="cloudsync_secrets.xml"/>
-        <exclude domain="file" path="cloudsync"/>
     </cloud-backup>
     <device-transfer>
         <include domain="sharedpref" path="."/>
         <include domain="database" path="."/>
         <exclude domain="database" path="com.kunzisoft.keepass.database"/>
         <exclude domain="sharedpref" path="cloudsync_secrets.xml"/>
-        <exclude domain="file" path="cloudsync"/>
     </device-transfer>
 </data-extraction-rules>

@@ -20,8 +20,8 @@ android {
         applicationId = "com.lytso.vault"
         minSdk = 23
         targetSdk = 36
-        versionCode = 10000
-        versionName = "1.0.0"
+        versionCode = 10100
+        versionName = "1.1.0"
         multiDexEnabled = true
 
         testApplicationId = "com.lytso.vault.tests"
@@ -71,17 +71,7 @@ android {
             applicationIdSuffix = ".libre"
             buildConfigField("String", "BUILD_VERSION", "\"libre\"")
             buildConfigField("boolean", "CLOSED_STORE", "false")
-            buildConfigField(
-                "String[]", "STYLES_DISABLED",
-                "{\"KeepassDXStyle_Red\"," +
-                    "\"KeepassDXStyle_Red_Night\"," +
-                    "\"KeepassDXStyle_Reply\"," +
-                    "\"KeepassDXStyle_Reply_Night\"," +
-                    "\"KeepassDXStyle_Purple\"," +
-                    "\"KeepassDXStyle_Purple_Dark\"," +
-                    "\"KeepassDXStyle_Dynamic_Light\"," +
-                    "\"KeepassDXStyle_Dynamic_Night\"}"
-            )
+            buildConfigField("String[]", "STYLES_DISABLED", "{}")
             buildConfigField("String[]", "ICON_PACKS_DISABLED", "{}")
         }
         create("free") {
@@ -89,19 +79,7 @@ android {
             applicationIdSuffix = ".free"
             buildConfigField("String", "BUILD_VERSION", "\"free\"")
             buildConfigField("boolean", "CLOSED_STORE", "true")
-            buildConfigField(
-                "String[]", "STYLES_DISABLED",
-                "{\"KeepassDXStyle_Blue\"," +
-                    "\"KeepassDXStyle_Blue_Night\"," +
-                    "\"KeepassDXStyle_Red\"," +
-                    "\"KeepassDXStyle_Red_Night\"," +
-                    "\"KeepassDXStyle_Reply\"," +
-                    "\"KeepassDXStyle_Reply_Night\"," +
-                    "\"KeepassDXStyle_Purple\"," +
-                    "\"KeepassDXStyle_Purple_Dark\"," +
-                    "\"KeepassDXStyle_Dynamic_Light\"," +
-                    "\"KeepassDXStyle_Dynamic_Night\"}"
-            )
+            buildConfigField("String[]", "STYLES_DISABLED", "{}")
             buildConfigField("String[]", "ICON_PACKS_DISABLED", "{}")
             manifestPlaceholders["googleAndroidBackupAPIKey"] = "unused"
         }
@@ -171,7 +149,6 @@ dependencies {
     // Utilities
     implementation(libs.androidx.autofill)
     implementation(libs.joda.time)
-    implementation(libs.chroma)
     implementation(libs.taptargetview)
     implementation(libs.commons.io)
     // Credentials

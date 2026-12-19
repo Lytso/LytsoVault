@@ -361,8 +361,8 @@ class FileDatabaseSelectActivity : DatabaseModeActivity() {
     override fun onResume() {
         super.onResume()
 
-        // Define special title
-        specialTitle?.isVisible = this.isContributingUser()
+        // Keep clean LytsoVault wordmark without legacy Cloud suffix
+        specialTitle?.isVisible = false
 
         // Show open and create button or special mode
         when (mSpecialMode) {

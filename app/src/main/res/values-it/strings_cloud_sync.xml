@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="style_name_obsidian_cyan">Ossidiana Ciano / Vetro Artico</string>
+    <string name="style_name_midnight_violet">Viola Mezzanotte / Lavanda Soft</string>
+    <string name="style_name_emerald_vault">Cassaforte Smeraldo / Menta Nordica</string>
+    <string name="style_name_crimson_carbon">Carbonio Cremisi / Pietra Rosa</string>
+    <string name="style_name_solar_amber">Ambra Solare / Sabbia Calda</string>
+
+    <string-array name="cloud_sync_provider_names">
+        <item>S3 / Cloudflare R2 / MinIO</item>
+        <item>WebDAV (Nextcloud / NAS)</item>
+        <item>Google Drive (drive.file)</item>
+    </string-array>
+    <string-array name="cloud_sync_s3_preset_names">
+        <item>Cloudflare R2</item>
+        <item>AWS S3</item>
+        <item>MinIO</item>
+        <item>S3 Personalizzato</item>
+    </string-array>
+
+    <string name="cloud_sync_title">Sincronizzazione Cloud</string>
+    <string name="cloud_sync_summary">S3 / R2, WebDAV o Google Drive con 5 blocchi di sicurezza</string>
+    <string name="cloud_sync_channel_name">Avvisi Cloud</string>
+    <string name="cloud_sync_channel_desc">Avvisi per conflitti o cassaforte remota mancante</string>
+    <string name="cloud_sync_cat_status">Stato e azioni</string>
+    <string name="cloud_sync_cat_provider">Provider Cloud</string>
+    <string name="cloud_sync_cat_safety">Sicurezza e automazione</string>
+    <string name="cloud_sync_default_vault_label">Cassaforte Principale</string>
+
+    <string name="cloud_sync_state_idle">Pronto — configura un provider</string>
+    <string name="cloud_sync_state_syncing">Sincronizzazione…</string>
+    <string name="cloud_sync_state_synced">Sincronizzato in sicurezza</string>
+    <string name="cloud_sync_state_merged">Unito automaticamente e caricato</string>
+    <string name="cloud_sync_state_conflict">Copia di conflitto salvata — verifica</string>
+    <string name="cloud_sync_state_missing">In pausa — file remoto mancante (404)</string>
+    <string name="cloud_sync_state_error">Errore — cassaforte locale intatta</string>
+
+    <string name="cloud_sync_never">mai</string>
+    <string name="cloud_sync_none">nessuno</string>
+    <string name="cloud_sync_not_set">Non impostato</string>
+    <string name="cloud_sync_secret_configured">Configurato (Keystore AES-256-GCM)</string>
+    <string name="cloud_sync_auto_filled">Compilato al primo caricamento</string>
+    <string name="cloud_sync_last_sync_line">Ultima sync: %1$s</string>
+    <string name="cloud_sync_integrity_line">ETag/Rev: %1$s  •  SHA-256: %2$s</string>
+    <string name="cloud_sync_note_line">Nota: %1$s</string>
+    <string name="cloud_sync_local_vault_info">%1$s (%2$d B) • Memoria interna protetta</string>
+    <string name="cloud_sync_no_local_vault">Nessuna cassaforte locale. Importa .kdbx o sincronizza.</string>
+
+    <string name="cloud_sync_now">Sincronizza ora</string>
+    <string name="cloud_sync_now_summary">Controlla modifiche, unisci in sicurezza e carica</string>
+    <string name="cloud_sync_open_vault">Apri cassaforte</string>
+    <string name="cloud_sync_import_vault">Importa .kdbx</string>
+    <string name="cloud_sync_import_summary">Copia una cassaforte nella memoria protetta</string>
+    <string name="cloud_sync_imported_ok">Importato in memoria protetta: %1$s</string>
+    <string name="cloud_sync_saved">Impostazioni salvate</string>
+    <string name="cloud_sync_manual_entry">Inserisci manualmente</string>
+
+    <string name="cloud_sync_provider_label">Provider</string>
+    <string name="cloud_sync_label_display_name">Nome cassaforte</string>
+    <string name="cloud_sync_hint_display_name">Nome cassaforte (es. Principale)</string>
+    <string name="cloud_sync_label_remote_path">Percorso remoto</string>
+    <string name="cloud_sync_hint_remote_path">Percorso remoto (es. vaults/personale.kdbx)</string>
+    <string name="cloud_sync_s3_preset_label">Profilo S3</string>
+    <string name="cloud_sync_hint_s3_endpoint">URL endpoint</string>
+    <string name="cloud_sync_hint_s3_region">Regione (auto per R2)</string>
+    <string name="cloud_sync_hint_s3_bucket">Nome bucket</string>
+    <string name="cloud_sync_hint_s3_access_key">Access Key ID</string>
+    <string name="cloud_sync_hint_s3_secret_key">Secret Access Key</string>
+    <string name="cloud_sync_s3_path_style">Forza URL path-style</string>
+    <string name="cloud_sync_check_versioning">Verifica versionamento bucket</string>
+    <string name="cloud_sync_checking_versioning">Verifica in corso…</string>
+    <string name="cloud_sync_versioning_hint">Consiglio: abilita il versionamento con regola a 30 giorni.</string>
+    <string name="cloud_sync_versioning_enabled">Versionamento ATTIVO sul bucket.</string>
+    <string name="cloud_sync_versioning_disabled">Avviso: versionamento NON attivo.</string>
+    <string name="cloud_sync_versioning_unknown">Impossibile leggere lo stato del versionamento.</string>
+    <string name="cloud_sync_hint_webdav_url">URL base WebDAV (HTTPS)</string>
+    <string name="cloud_sync_hint_webdav_user">Nome utente</string>
+    <string name="cloud_sync_hint_webdav_password">Password / Token app</string>
+    <string name="cloud_sync_drive_connected">Connesso (cartella visibile drive.file)</string>
+    <string name="cloud_sync_drive_disconnected">Disconnesso — tocca per accedere</string>
+    <string name="cloud_sync_hint_drive_client_id">Google OAuth Client ID (PKCE)</string>
+    <string name="cloud_sync_drive_connect">Account Google Drive</string>
+    <string name="cloud_sync_drive_client_id_missing">Inserisci prima il Google OAuth Client ID.</string>
+    <string name="cloud_sync_hint_drive_folder">ID cartella Drive (root)</string>
+    <string name="cloud_sync_drive_pick_folder">Cartella Drive</string>
+    <string name="cloud_sync_hint_drive_file_id">ID file Drive</string>
+
+    <string name="cloud_sync_auto_sync">Sincronizza al salvataggio</string>
+    <string name="cloud_sync_auto_sync_summary">Upload atomico con If-Match e unione silenziosa</string>
+    <string name="cloud_sync_auto_pull">Controlla all\'apertura</string>
+    <string name="cloud_sync_auto_pull_summary">Cerca versioni più recenti prima dello sblocco</string>
+    <string name="cloud_sync_allow_http">Consenti HTTP non sicuro</string>
+    <string name="cloud_sync_allow_http_summary">Solo rete locale — sconsigliato</string>
+
+    <string name="cloud_sync_snapshots_title">Snapshot locali</string>
+    <string name="cloud_sync_snapshots_btn">Snapshot (%1$d/5)</string>
+    <string name="cloud_sync_snapshots_summary">Backup rotativi prima di ogni sovrascrittura</string>
+    <string name="cloud_sync_no_snapshots">Nessuno snapshot locale.</string>
+    <string name="cloud_sync_restore_title">Ripristinare lo snapshot?</string>
+    <string name="cloud_sync_restore_confirm">Ripristinare snapshot #%1$d? La cassaforte attuale verrà salvata prima.</string>
+    <string name="cloud_sync_restore_action">Ripristina</string>
+    <string name="cloud_sync_restored_ok">Snapshot ripristinato</string>
+    <string name="cloud_sync_conflicts_title">Copie di conflitto</string>
+    <string name="cloud_sync_conflicts_btn">Conflitti (%1$d)</string>
+    <string name="cloud_sync_conflicts_summary">Tocca per controllare e unire manualmente</string>
+    <string name="cloud_sync_no_conflicts">Nessuna copia di conflitto.</string>
+    <string name="cloud_sync_reupload_title">File remoto mancante (404)</string>
+    <string name="cloud_sync_reupload_confirm">Il file è scomparso dal cloud. La cassaforte locale è intatta. Ricaricarla con If-None-Match: *?</string>
+    <string name="cloud_sync_reupload_action">Ricarica cassaforte locale</string>
+
+    <string name="cloud_sync_msg_uptodate">Già aggiornato</string>
+    <string name="cloud_sync_msg_uploaded">Caricato in sicurezza con If-Match</string>
+    <string name="cloud_sync_msg_downloaded">Nuova copia scaricata</string>
+    <string name="cloud_sync_msg_merged">Unito in %1$d tentativo/i e caricato</string>
+    <string name="cloud_sync_msg_conflict">Conflitto salvato: %1$s</string>
+    <string name="cloud_sync_msg_missing">File remoto mancante (404). Sync in pausa.</string>
+    <string name="cloud_sync_msg_error">Errore sync: %1$s</string>
+    <string name="cloud_sync_error_config_missing">Configurazione non trovata</string>
+    <string name="cloud_sync_error_invalid_provider">Configurazione provider non valida</string>
+    <string name="cloud_sync_error_oauth">Accesso Google Drive non riuscito</string>
+    <string name="cloud_sync_error_folders">Impossibile elencare le cartelle</string>
+    <string name="cloud_sync_error_import">Importazione fallita</string>
+    <string name="cloud_sync_error_restore">Ripristino fallito</string>
+
+    <string name="cloud_sync_notif_missing_title">LytsoVault: File mancante</string>
+    <string name="cloud_sync_notif_missing_text">Sync in pausa per %1$s (404). Cassaforte locale intatta.</string>
+    <string name="cloud_sync_notif_conflict_title">LytsoVault: Conflitto salvato</string>
+    <string name="cloud_sync_notif_conflict_text">%1$s salvato dopo un conflitto.</string>
+</resources>

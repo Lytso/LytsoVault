@@ -1064,8 +1064,7 @@ class GroupActivity : DatabaseLockActivity() {
             menu.findItem(R.id.menu_save_copy_to)?.isVisible = mGroupViewModel.copyToDatabaseActionAllowed() && modeCondition
             menu.findItem(R.id.menu_about)?.isVisible = modeCondition
             menu.findItem(R.id.menu_contribute)?.apply {
-                title = getString(if (BuildConfig.CLOSED_STORE) R.string.get_keepro else R.string.contribute)
-                isVisible = !context.isContributingUser() && modeCondition
+                isVisible = false
             }
         }
     }

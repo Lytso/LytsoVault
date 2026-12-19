@@ -37,7 +37,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.TwoStatePreference
-import com.kunzisoft.androidclearchroma.ChromaUtil
+import com.lytso.vault.ui.VaultColorPickerView
 import com.kunzisoft.keepass.R
 import com.kunzisoft.keepass.activities.dialogs.SetMainCredentialDialogFragment
 import com.kunzisoft.keepass.activities.legacy.DatabaseRetrieval
@@ -328,7 +328,7 @@ class NestedDatabaseSettingsFragment : NestedSettingsFragment(), DatabaseRetriev
             val customColor = database.customColor
             if (customColor != null) {
                 color = customColor
-                summary = ChromaUtil.getFormattedColorString(customColor, false)
+                summary = VaultColorPickerView.formatHex(customColor)
             } else{
                 color = DialogColorPreference.DISABLE_COLOR
                 summary = ""
@@ -512,7 +512,7 @@ class NestedDatabaseSettingsFragment : NestedSettingsFragment(), DatabaseRetriev
     private val colorSelectedListener: ((Int?)-> Unit) = { color ->
         if (color != null) {
             dbCustomColorPref?.color = color
-            dbCustomColorPref?.summary = ChromaUtil.getFormattedColorString(color, false)
+            dbCustomColorPref?.summary = VaultColorPickerView.formatHex(color)
         } else {
             dbCustomColorPref?.color = DialogColorPreference.DISABLE_COLOR
             dbCustomColorPref?.summary = ""

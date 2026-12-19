@@ -764,14 +764,11 @@
     <string name="style_name_kunzite">Kunzite</string>
     <string name="style_name_follow_system">Follow the system</string>
     <string-array name="list_style_names">
-        <item>@string/style_name_forest</item>
-        <item>@string/style_name_divine</item>
-        <item>@string/style_name_classic</item>
-        <item>@string/style_name_simple</item>
-        <item>@string/style_name_moon</item>
-        <item>@string/style_name_sun</item>
-        <item>@string/style_name_reply</item>
-        <item>@string/style_name_kunzite</item>
+        <item>@string/style_name_obsidian_cyan</item>
+        <item>@string/style_name_midnight_violet</item>
+        <item>@string/style_name_emerald_vault</item>
+        <item>@string/style_name_crimson_carbon</item>
+        <item>@string/style_name_solar_amber</item>
         <item>@string/style_name_follow_system</item>
     </string-array>
     <string name="style_brightness_title">Theme brightness</string>

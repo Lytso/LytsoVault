@@ -33,8 +33,6 @@ import androidx.core.view.isVisible
 import com.kunzisoft.keepass.BuildConfig
 import com.kunzisoft.keepass.R
 import com.kunzisoft.keepass.activities.stylish.StylishActivity
-import com.kunzisoft.keepass.utils.AppUtil.isContributingUser
-import com.kunzisoft.keepass.utils.AppUtil.isKeeProAppInstalled
 import com.kunzisoft.keepass.utils.AppUtil.openContributionLink
 import com.kunzisoft.keepass.utils.getPackageInfoCompat
 import org.joda.time.DateTime
@@ -52,11 +50,7 @@ class AboutActivity : StylishActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.setDisplayShowHomeEnabled(true)
 
-        val appName = if (this.isContributingUser())
-            getString(R.string.app_name) + " " + getString(R.string.app_name_part3)
-         else
-            getString(R.string.app_name)
-        findViewById<TextView>(R.id.activity_about_app_name).text = appName
+        findViewById<TextView>(R.id.activity_about_app_name).text = getString(R.string.app_name)
 
         var version: String
         var build: String
@@ -92,30 +86,23 @@ class AboutActivity : StylishActivity() {
         }
 
         findViewById<TextView>(R.id.activity_about_homepage_subtitle).apply {
-            isVisible = !BuildConfig.CLOSED_STORE
+            isVisible = true
         }
         findViewById<TextView>(R.id.activity_about_homepage_link).apply {
-            isVisible = !BuildConfig.CLOSED_STORE
+            isVisible = true
         }
 
         findViewById<TextView>(R.id.activity_about_contribution_text).apply {
             movementMethod = LinkMovementMethod.getInstance()
-            text = HtmlCompat.fromHtml(getString(
-                        if (BuildConfig.CLOSED_STORE) {
-                            R.string.html_about_get_keepro
-                        } else {
-                            R.string.html_about_contribution
-                        }),
-                    HtmlCompat.FROM_HTML_MODE_LEGACY)
+            text = HtmlCompat.fromHtml(
+                getString(R.string.html_about_contribution),
+                HtmlCompat.FROM_HTML_MODE_LEGACY
+            )
         }
 
         findViewById<Button>(R.id.activity_about_support_button).apply {
-            text = getString(if (BuildConfig.CLOSED_STORE) {
-                R.string.get_keepro
-            } else {
-                R.string.contribute
-            })
-            isVisible = !BuildConfig.CLOSED_STORE || !isKeeProAppInstalled()
+            text = getString(R.string.contribute)
+            isVisible = true
             setOnClickListener {
                 openContributionLink()
             }

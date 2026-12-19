@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="style_name_obsidian_cyan">Obsidiana Ciano / Vidro Ártico</string>
+    <string name="style_name_midnight_violet">Violeta Meia-Noite / Lavanda Suave</string>
+    <string name="style_name_emerald_vault">Cofre Esmeralda / Menta Nórdica</string>
+    <string name="style_name_crimson_carbon">Carbono Carmesim / Pedra Rosa</string>
+    <string name="style_name_solar_amber">Âmbar Solar / Areia Quente</string>
+
+    <string-array name="cloud_sync_provider_names">
+        <item>S3 / Cloudflare R2 / MinIO</item>
+        <item>WebDAV (Nextcloud / NAS)</item>
+        <item>Google Drive (drive.file)</item>
+    </string-array>
+    <string-array name="cloud_sync_s3_preset_names">
+        <item>Cloudflare R2</item>
+        <item>AWS S3</item>
+        <item>MinIO</item>
+        <item>S3 Personalizado</item>
+    </string-array>
+
+    <string name="cloud_sync_title">Sincronização na Nuvem</string>
+    <string name="cloud_sync_summary">S3 / R2, WebDAV ou Google Drive com 5 travas de segurança</string>
+    <string name="cloud_sync_channel_name">Alertas da Nuvem</string>
+    <string name="cloud_sync_channel_desc">Alertas de conflito ou cofre em falta na nuvem</string>
+    <string name="cloud_sync_cat_status">Estado e Ações</string>
+    <string name="cloud_sync_cat_provider">Fornecedor de Nuvem</string>
+    <string name="cloud_sync_cat_safety">Segurança e Automação</string>
+    <string name="cloud_sync_default_vault_label">Cofre Principal</string>
+
+    <string name="cloud_sync_state_idle">Pronto — configure um fornecedor</string>
+    <string name="cloud_sync_state_syncing">A sincronizar…</string>
+    <string name="cloud_sync_state_synced">Sincronizado com segurança</string>
+    <string name="cloud_sync_state_merged">Unido automaticamente e enviado</string>
+    <string name="cloud_sync_state_conflict">Cópia de conflito guardada — rever</string>
+    <string name="cloud_sync_state_missing">Em pausa — ficheiro ausente na nuvem (404)</string>
+    <string name="cloud_sync_state_error">Erro de sincronização — cofre local intacto</string>
+
+    <string name="cloud_sync_never">nunca</string>
+    <string name="cloud_sync_none">nenhum</string>
+    <string name="cloud_sync_not_set">Não definido</string>
+    <string name="cloud_sync_secret_configured">Configurado (Keystore AES-256-GCM)</string>
+    <string name="cloud_sync_auto_filled">Preenchido automaticamente no envio</string>
+    <string name="cloud_sync_last_sync_line">Última sincronização: %1$s</string>
+    <string name="cloud_sync_integrity_line">ETag/Rev: %1$s  •  SHA-256: %2$s</string>
+    <string name="cloud_sync_note_line">Nota: %1$s</string>
+    <string name="cloud_sync_local_vault_info">%1$s (%2$d B) • Armazenamento interno protegido</string>
+    <string name="cloud_sync_no_local_vault">Sem cofre local ainda. Toque em Importar .kdbx ou Sincronizar Agora.</string>
+
+    <string name="cloud_sync_now">Sincronizar Agora</string>
+    <string name="cloud_sync_now_summary">Verifica alterações, une com segurança e envia</string>
+    <string name="cloud_sync_open_vault">Abrir Cofre</string>
+    <string name="cloud_sync_import_vault">Importar .kdbx</string>
+    <string name="cloud_sync_import_summary">Copia um cofre existente para a área protegida</string>
+    <string name="cloud_sync_imported_ok">Importado para área protegida: %1$s</string>
+    <string name="cloud_sync_saved">Definições guardadas</string>
+    <string name="cloud_sync_manual_entry">Inserir manualmente</string>
+
+    <string name="cloud_sync_provider_label">Fornecedor</string>
+    <string name="cloud_sync_label_display_name">Nome do cofre</string>
+    <string name="cloud_sync_hint_display_name">Nome do cofre (ex: Principal)</string>
+    <string name="cloud_sync_label_remote_path">Caminho remoto</string>
+    <string name="cloud_sync_hint_remote_path">Caminho remoto (ex: cofres/pessoal.kdbx)</string>
+    <string name="cloud_sync_s3_preset_label">Predefinição S3</string>
+    <string name="cloud_sync_hint_s3_endpoint">URL do endpoint</string>
+    <string name="cloud_sync_hint_s3_region">Região (auto para R2)</string>
+    <string name="cloud_sync_hint_s3_bucket">Nome do bucket</string>
+    <string name="cloud_sync_hint_s3_access_key">Access Key ID</string>
+    <string name="cloud_sync_hint_s3_secret_key">Secret Access Key</string>
+    <string name="cloud_sync_s3_path_style">Forçar URL path-style</string>
+    <string name="cloud_sync_check_versioning">Verificar Versionamento</string>
+    <string name="cloud_sync_checking_versioning">A verificar versionamento…</string>
+    <string name="cloud_sync_versioning_hint">Dica: ative o Versionamento de Objetos com retenção de 30 dias.</string>
+    <string name="cloud_sync_versioning_enabled">Versionamento ATIVO neste bucket.</string>
+    <string name="cloud_sync_versioning_disabled">Aviso: Versionamento DESATIVADO. Ative com regra de 30 dias.</string>
+    <string name="cloud_sync_versioning_unknown">Não foi possível consultar o versionamento.</string>
+    <string name="cloud_sync_hint_webdav_url">URL base WebDAV (HTTPS)</string>
+    <string name="cloud_sync_hint_webdav_user">Utilizador</string>
+    <string name="cloud_sync_hint_webdav_password">Palavra-passe / Token</string>
+    <string name="cloud_sync_drive_connected">Ligado (pasta visível drive.file)</string>
+    <string name="cloud_sync_drive_disconnected">Desligado — toque para iniciar sessão</string>
+    <string name="cloud_sync_hint_drive_client_id">Google OAuth Client ID (PKCE)</string>
+    <string name="cloud_sync_drive_connect">Conta Google Drive</string>
+    <string name="cloud_sync_drive_client_id_missing">Introduza o Google OAuth Client ID primeiro.</string>
+    <string name="cloud_sync_hint_drive_folder">ID da pasta visível no Drive (root)</string>
+    <string name="cloud_sync_drive_pick_folder">Pasta do Drive</string>
+    <string name="cloud_sync_hint_drive_file_id">ID do ficheiro no Drive</string>
+
+    <string name="cloud_sync_auto_sync">Sincronizar ao guardar</string>
+    <string name="cloud_sync_auto_sync_summary">Envio atómico com If-Match e união silenciosa</string>
+    <string name="cloud_sync_auto_pull">Verificar nuvem ao abrir</string>
+    <string name="cloud_sync_auto_pull_summary">Procura versões mais recentes antes de desbloquear</string>
+    <string name="cloud_sync_allow_http">Permitir HTTP inseguro</string>
+    <string name="cloud_sync_allow_http_summary">Apenas rede local — não recomendado</string>
+
+    <string name="cloud_sync_snapshots_title">Snapshots Locais</string>
+    <string name="cloud_sync_snapshots_btn">Snapshots (%1$d/5)</string>
+    <string name="cloud_sync_snapshots_summary">Cópias rotativas antes de qualquer substituição</string>
+    <string name="cloud_sync_no_snapshots">Sem snapshots locais.</string>
+    <string name="cloud_sync_restore_title">Restaurar snapshot?</string>
+    <string name="cloud_sync_restore_confirm">Restaurar snapshot #%1$d? O cofre atual será guardado primeiro.</string>
+    <string name="cloud_sync_restore_action">Restaurar</string>
+    <string name="cloud_sync_restored_ok">Snapshot restaurado com segurança</string>
+    <string name="cloud_sync_conflicts_title">Cópias de Conflito</string>
+    <string name="cloud_sync_conflicts_btn">Cópias de Conflito (%1$d)</string>
+    <string name="cloud_sync_conflicts_summary">Toque para rever e unir manualmente</string>
+    <string name="cloud_sync_no_conflicts">Sem cópias de conflito.</string>
+    <string name="cloud_sync_reupload_title">Cofre ausente na nuvem (404)</string>
+    <string name="cloud_sync_reupload_confirm">O ficheiro desapareceu da nuvem; o cofre local está intacto. Reenviar com If-None-Match: *?</string>
+    <string name="cloud_sync_reupload_action">Reenviar Cofre Local</string>
+
+    <string name="cloud_sync_msg_uptodate">Já está atualizado</string>
+    <string name="cloud_sync_msg_uploaded">Enviado com segurança (If-Match)</string>
+    <string name="cloud_sync_msg_downloaded">Nova versão transferida com segurança</string>
+    <string name="cloud_sync_msg_merged">Unido em %1$d tentativa(s) e enviado</string>
+    <string name="cloud_sync_msg_conflict">Cópia de conflito guardada: %1$s</string>
+    <string name="cloud_sync_msg_missing">Ficheiro ausente (404). Sincronização pausada; cofre local intacto.</string>
+    <string name="cloud_sync_msg_error">Erro de sincronização: %1$s</string>
+    <string name="cloud_sync_error_config_missing">Configuração não encontrada</string>
+    <string name="cloud_sync_error_invalid_provider">Configuração de fornecedor inválida</string>
+    <string name="cloud_sync_error_oauth">Falha ao iniciar sessão no Google Drive</string>
+    <string name="cloud_sync_error_folders">Não foi possível listar pastas do Drive</string>
+    <string name="cloud_sync_error_import">Falha ao importar</string>
+    <string name="cloud_sync_error_restore">Falha ao restaurar</string>
+
+    <string name="cloud_sync_notif_missing_title">LytsoVault: Ficheiro ausente</string>
+    <string name="cloud_sync_notif_missing_text">Sincronização pausada para %1$s (404). Cofre local intacto.</string>
+    <string name="cloud_sync_notif_conflict_title">LytsoVault: Conflito guardado</string>
+    <string name="cloud_sync_notif_conflict_text">Guardado %1$s após conflito. Abra Sincronização na Nuvem.</string>
+</resources>

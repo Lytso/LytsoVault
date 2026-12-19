@@ -25,7 +25,7 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.kunzisoft.androidclearchroma.ChromaUtil
+import com.lytso.vault.ui.VaultColorPickerView
 import com.kunzisoft.keepass.activities.legacy.DatabaseRetrieval
 import com.kunzisoft.keepass.database.ContextualDatabase
 import com.kunzisoft.keepass.database.crypto.EncryptionAlgorithm
@@ -100,11 +100,11 @@ abstract class DatabaseSavePreferenceDialogFragmentCompat
         newColor: Int?
     ) {
         val oldColorString = if (oldColor != null)
-                ChromaUtil.getFormattedColorString(oldColor, false)
+                VaultColorPickerView.formatHex(oldColor)
             else
                 ""
         val newColorString = if (newColor != null)
-            ChromaUtil.getFormattedColorString(newColor, false)
+            VaultColorPickerView.formatHex(newColor)
         else
             ""
         mDatabaseViewModel.saveColor(

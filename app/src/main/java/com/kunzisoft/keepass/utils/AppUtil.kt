@@ -89,23 +89,16 @@ object AppUtil {
     }
 
     /**
-     * Opens the contribution link
+     * Opens the LytsoVault repository homepage
      */
     fun Context.openContributionLink() {
-        if (BuildConfig.CLOSED_STORE) {
-            openExternalApp(getString(R.string.keepro_app_id))
-        } else {
-            openUrl(R.string.contribution_url)
-        }
+        openUrl(R.string.homepage_url)
     }
 
-    fun Context.isKeeProAppInstalled(): Boolean = isExternalAppInstalled(
-        this.getString(R.string.keepro_app_id), false)
-
-    fun Context.isContributingUser(): Boolean {
-        return (Education.isEducationScreenReclickedPerformed(this)
-                || isKeeProAppInstalled())
-    }
+    /**
+     * All themes and features are unlocked natively in LytsoVault.
+     */
+    fun Context.isContributingUser(): Boolean = true
 
     val Activity.isExported: Boolean
         get() = try {

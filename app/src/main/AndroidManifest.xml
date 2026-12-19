@@ -194,7 +194,17 @@
             android:label="@string/about" />
         <activity
             android:name="com.kunzisoft.keepass.settings.SettingsActivity"
-            android:exported="false" />
+            android:launchMode="singleTop"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="com.lytso.vault"
+                    android:host="oauth2redirect" />
+            </intent-filter>
+        </activity>
         <activity
             android:name="com.kunzisoft.keepass.settings.DeviceUnlockSettingsActivity"
             android:exported="false" />
@@ -217,20 +227,6 @@
         <activity
             android:name="com.kunzisoft.keepass.settings.AppearanceSettingsActivity"
             android:exported="false" />
-        <activity
-            android:name="com.lytso.vault.cloudsync.ui.CloudSyncSettingsActivity"
-            android:exported="true"
-            android:launchMode="singleTop"
-            android:label="@string/cloud_sync_title">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="com.lytso.vault"
-                    android:host="oauth2redirect" />
-            </intent-filter>
-        </activity>
         <activity
             android:name="com.kunzisoft.keepass.credentialprovider.activity.HardwareKeyActivity"
             android:theme="@style/Theme.Transparent"

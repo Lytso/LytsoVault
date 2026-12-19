@@ -1,0 +1,412 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+ Copyright 2026 Lytso.
+
+ This file is part of LytsoVault.
+
+ LytsoVault is free software: you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+-->
+<resources>
+    <!-- 1. Obsidian Cyan (Dark Default) -->
+    <style name="LytsoStyle.ObsidianCyan" parent="KeepassDXStyle.Night">
+        <item name="colorPrimary">@color/lv_obsidian_primary</item>
+        <item name="colorPrimaryDark">@color/lv_obsidian_primaryDark</item>
+        <item name="colorOnPrimary">@color/lv_obsidian_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/lv_obsidian_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/lv_obsidian_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/lv_obsidian_secondary</item>
+        <item name="colorOnSecondary">@color/lv_obsidian_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/lv_obsidian_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/lv_obsidian_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/lv_obsidian_tertiary</item>
+        <item name="colorOnTertiary">@color/lv_obsidian_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/lv_obsidian_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/lv_obsidian_onTertiaryContainer</item>
+        <item name="colorError">@color/lv_obsidian_error</item>
+        <item name="colorOnError">@color/lv_obsidian_onError</item>
+        <item name="colorErrorContainer">@color/lv_obsidian_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/lv_obsidian_onErrorContainer</item>
+        <item name="android:windowBackground">@color/lv_obsidian_background</item>
+        <item name="android:colorBackground">@color/lv_obsidian_background</item>
+        <item name="colorOnBackground">@color/lv_obsidian_onBackground</item>
+        <item name="colorSurface">@color/lv_obsidian_surface</item>
+        <item name="colorOnSurface">@color/lv_obsidian_onSurface</item>
+        <item name="colorSurfaceContainerLowest">@color/lv_obsidian_surfaceContainerLowest</item>
+        <item name="colorSurfaceContainerLow">@color/lv_obsidian_surfaceContainerLow</item>
+        <item name="colorSurfaceContainer">@color/lv_obsidian_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/lv_obsidian_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/lv_obsidian_surfaceContainerHighest</item>
+        <item name="colorSurfaceVariant">@color/lv_obsidian_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/lv_obsidian_onSurfaceVariant</item>
+        <item name="colorOutline">@color/lv_obsidian_outline</item>
+        <item name="colorSurfaceInverse">@color/lv_obsidian_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/lv_obsidian_inverseOnSurface</item>
+        <item name="colorPrimaryInverse">@color/lv_obsidian_inversePrimary</item>
+        <item name="android:textColorHighlight">@color/lv_obsidian_surfaceVariant</item>
+        <item name="android:textColorPrimary">@color/lv_obsidian_primary</item>
+        <item name="dialogBackgroundColor">@color/lv_obsidian_surfaceContainerHigh</item>
+    </style>
+
+    <!-- 1b. Arctic Glass (Light Pair) -->
+    <style name="LytsoStyle.ArcticGlass" parent="KeepassDXStyle.Light">
+        <item name="colorPrimary">@color/lv_arctic_primary</item>
+        <item name="colorPrimaryDark">@color/lv_arctic_primaryDark</item>
+        <item name="colorOnPrimary">@color/lv_arctic_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/lv_arctic_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/lv_arctic_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/lv_arctic_secondary</item>
+        <item name="colorOnSecondary">@color/lv_arctic_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/lv_arctic_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/lv_arctic_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/lv_arctic_tertiary</item>
+        <item name="colorOnTertiary">@color/lv_arctic_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/lv_arctic_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/lv_arctic_onTertiaryContainer</item>
+        <item name="colorError">@color/lv_arctic_error</item>
+        <item name="colorOnError">@color/lv_arctic_onError</item>
+        <item name="colorErrorContainer">@color/lv_arctic_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/lv_arctic_onErrorContainer</item>
+        <item name="android:windowBackground">@color/lv_arctic_background</item>
+        <item name="android:colorBackground">@color/lv_arctic_background</item>
+        <item name="colorOnBackground">@color/lv_arctic_onBackground</item>
+        <item name="colorSurface">@color/lv_arctic_surface</item>
+        <item name="colorOnSurface">@color/lv_arctic_onSurface</item>
+        <item name="colorSurfaceContainerLowest">@color/lv_arctic_surfaceContainerLowest</item>
+        <item name="colorSurfaceContainerLow">@color/lv_arctic_surfaceContainerLow</item>
+        <item name="colorSurfaceContainer">@color/lv_arctic_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/lv_arctic_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/lv_arctic_surfaceContainerHighest</item>
+        <item name="colorSurfaceVariant">@color/lv_arctic_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/lv_arctic_onSurfaceVariant</item>
+        <item name="colorOutline">@color/lv_arctic_outline</item>
+        <item name="colorSurfaceInverse">@color/lv_arctic_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/lv_arctic_inverseOnSurface</item>
+        <item name="colorPrimaryInverse">@color/lv_arctic_inversePrimary</item>
+        <item name="android:textColorHighlight">@color/lv_arctic_surfaceVariant</item>
+        <item name="android:textColorPrimary">@color/lv_arctic_primary</item>
+        <item name="dialogBackgroundColor">@color/lv_arctic_surfaceContainerLow</item>
+    </style>
+
+    <!-- 2. Midnight Violet (Dark) -->
+    <style name="LytsoStyle.MidnightViolet" parent="KeepassDXStyle.Night">
+        <item name="colorPrimary">@color/lv_violet_primary</item>
+        <item name="colorPrimaryDark">@color/lv_violet_primaryDark</item>
+        <item name="colorOnPrimary">@color/lv_violet_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/lv_violet_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/lv_violet_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/lv_violet_secondary</item>
+        <item name="colorOnSecondary">@color/lv_violet_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/lv_violet_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/lv_violet_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/lv_violet_tertiary</item>
+        <item name="colorOnTertiary">@color/lv_violet_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/lv_violet_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/lv_violet_onTertiaryContainer</item>
+        <item name="colorError">@color/lv_violet_error</item>
+        <item name="colorOnError">@color/lv_violet_onError</item>
+        <item name="colorErrorContainer">@color/lv_violet_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/lv_violet_onErrorContainer</item>
+        <item name="android:windowBackground">@color/lv_violet_background</item>
+        <item name="android:colorBackground">@color/lv_violet_background</item>
+        <item name="colorOnBackground">@color/lv_violet_onBackground</item>
+        <item name="colorSurface">@color/lv_violet_surface</item>
+        <item name="colorOnSurface">@color/lv_violet_onSurface</item>
+        <item name="colorSurfaceContainerLowest">@color/lv_violet_surfaceContainerLowest</item>
+        <item name="colorSurfaceContainerLow">@color/lv_violet_surfaceContainerLow</item>
+        <item name="colorSurfaceContainer">@color/lv_violet_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/lv_violet_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/lv_violet_surfaceContainerHighest</item>
+        <item name="colorSurfaceVariant">@color/lv_violet_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/lv_violet_onSurfaceVariant</item>
+        <item name="colorOutline">@color/lv_violet_outline</item>
+        <item name="colorSurfaceInverse">@color/lv_violet_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/lv_violet_inverseOnSurface</item>
+        <item name="colorPrimaryInverse">@color/lv_violet_inversePrimary</item>
+        <item name="android:textColorHighlight">@color/lv_violet_surfaceVariant</item>
+        <item name="android:textColorPrimary">@color/lv_violet_primary</item>
+        <item name="dialogBackgroundColor">@color/lv_violet_surfaceContainerHigh</item>
+    </style>
+
+    <!-- 2b. Soft Lavender (Light Pair) -->
+    <style name="LytsoStyle.SoftLavender" parent="KeepassDXStyle.Light">
+        <item name="colorPrimary">@color/lv_lavender_primary</item>
+        <item name="colorPrimaryDark">@color/lv_lavender_primaryDark</item>
+        <item name="colorOnPrimary">@color/lv_lavender_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/lv_lavender_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/lv_lavender_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/lv_lavender_secondary</item>
+        <item name="colorOnSecondary">@color/lv_lavender_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/lv_lavender_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/lv_lavender_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/lv_lavender_tertiary</item>
+        <item name="colorOnTertiary">@color/lv_lavender_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/lv_lavender_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/lv_lavender_onTertiaryContainer</item>
+        <item name="colorError">@color/lv_lavender_error</item>
+        <item name="colorOnError">@color/lv_lavender_onError</item>
+        <item name="colorErrorContainer">@color/lv_lavender_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/lv_lavender_onErrorContainer</item>
+        <item name="android:windowBackground">@color/lv_lavender_background</item>
+        <item name="android:colorBackground">@color/lv_lavender_background</item>
+        <item name="colorOnBackground">@color/lv_lavender_onBackground</item>
+        <item name="colorSurface">@color/lv_lavender_surface</item>
+        <item name="colorOnSurface">@color/lv_lavender_onSurface</item>
+        <item name="colorSurfaceContainerLowest">@color/lv_lavender_surfaceContainerLowest</item>
+        <item name="colorSurfaceContainerLow">@color/lv_lavender_surfaceContainerLow</item>
+        <item name="colorSurfaceContainer">@color/lv_lavender_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/lv_lavender_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/lv_lavender_surfaceContainerHighest</item>
+        <item name="colorSurfaceVariant">@color/lv_lavender_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/lv_lavender_onSurfaceVariant</item>
+        <item name="colorOutline">@color/lv_lavender_outline</item>
+        <item name="colorSurfaceInverse">@color/lv_lavender_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/lv_lavender_inverseOnSurface</item>
+        <item name="colorPrimaryInverse">@color/lv_lavender_inversePrimary</item>
+        <item name="android:textColorHighlight">@color/lv_lavender_surfaceVariant</item>
+        <item name="android:textColorPrimary">@color/lv_lavender_primary</item>
+        <item name="dialogBackgroundColor">@color/lv_lavender_surfaceContainerLow</item>
+    </style>
+
+    <!-- 3. Emerald Vault (Dark) -->
+    <style name="LytsoStyle.EmeraldVault" parent="KeepassDXStyle.Night">
+        <item name="colorPrimary">@color/lv_emerald_primary</item>
+        <item name="colorPrimaryDark">@color/lv_emerald_primaryDark</item>
+        <item name="colorOnPrimary">@color/lv_emerald_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/lv_emerald_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/lv_emerald_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/lv_emerald_secondary</item>
+        <item name="colorOnSecondary">@color/lv_emerald_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/lv_emerald_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/lv_emerald_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/lv_emerald_tertiary</item>
+        <item name="colorOnTertiary">@color/lv_emerald_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/lv_emerald_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/lv_emerald_onTertiaryContainer</item>
+        <item name="colorError">@color/lv_emerald_error</item>
+        <item name="colorOnError">@color/lv_emerald_onError</item>
+        <item name="colorErrorContainer">@color/lv_emerald_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/lv_emerald_onErrorContainer</item>
+        <item name="android:windowBackground">@color/lv_emerald_background</item>
+        <item name="android:colorBackground">@color/lv_emerald_background</item>
+        <item name="colorOnBackground">@color/lv_emerald_onBackground</item>
+        <item name="colorSurface">@color/lv_emerald_surface</item>
+        <item name="colorOnSurface">@color/lv_emerald_onSurface</item>
+        <item name="colorSurfaceContainerLowest">@color/lv_emerald_surfaceContainerLowest</item>
+        <item name="colorSurfaceContainerLow">@color/lv_emerald_surfaceContainerLow</item>
+        <item name="colorSurfaceContainer">@color/lv_emerald_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/lv_emerald_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/lv_emerald_surfaceContainerHighest</item>
+        <item name="colorSurfaceVariant">@color/lv_emerald_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/lv_emerald_onSurfaceVariant</item>
+        <item name="colorOutline">@color/lv_emerald_outline</item>
+        <item name="colorSurfaceInverse">@color/lv_emerald_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/lv_emerald_inverseOnSurface</item>
+        <item name="colorPrimaryInverse">@color/lv_emerald_inversePrimary</item>
+        <item name="android:textColorHighlight">@color/lv_emerald_surfaceVariant</item>
+        <item name="android:textColorPrimary">@color/lv_emerald_primary</item>
+        <item name="dialogBackgroundColor">@color/lv_emerald_surfaceContainerHigh</item>
+    </style>
+
+    <!-- 3b. Nordic Mint (Light Pair) -->
+    <style name="LytsoStyle.NordicMint" parent="KeepassDXStyle.Light">
+        <item name="colorPrimary">@color/lv_mint_primary</item>
+        <item name="colorPrimaryDark">@color/lv_mint_primaryDark</item>
+        <item name="colorOnPrimary">@color/lv_mint_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/lv_mint_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/lv_mint_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/lv_mint_secondary</item>
+        <item name="colorOnSecondary">@color/lv_mint_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/lv_mint_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/lv_mint_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/lv_mint_tertiary</item>
+        <item name="colorOnTertiary">@color/lv_mint_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/lv_mint_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/lv_mint_onTertiaryContainer</item>
+        <item name="colorError">@color/lv_mint_error</item>
+        <item name="colorOnError">@color/lv_mint_onError</item>
+        <item name="colorErrorContainer">@color/lv_mint_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/lv_mint_onErrorContainer</item>
+        <item name="android:windowBackground">@color/lv_mint_background</item>
+        <item name="android:colorBackground">@color/lv_mint_background</item>
+        <item name="colorOnBackground">@color/lv_mint_onBackground</item>
+        <item name="colorSurface">@color/lv_mint_surface</item>
+        <item name="colorOnSurface">@color/lv_mint_onSurface</item>
+        <item name="colorSurfaceContainerLowest">@color/lv_mint_surfaceContainerLowest</item>
+        <item name="colorSurfaceContainerLow">@color/lv_mint_surfaceContainerLow</item>
+        <item name="colorSurfaceContainer">@color/lv_mint_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/lv_mint_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/lv_mint_surfaceContainerHighest</item>
+        <item name="colorSurfaceVariant">@color/lv_mint_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/lv_mint_onSurfaceVariant</item>
+        <item name="colorOutline">@color/lv_mint_outline</item>
+        <item name="colorSurfaceInverse">@color/lv_mint_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/lv_mint_inverseOnSurface</item>
+        <item name="colorPrimaryInverse">@color/lv_mint_inversePrimary</item>
+        <item name="android:textColorHighlight">@color/lv_mint_surfaceVariant</item>
+        <item name="android:textColorPrimary">@color/lv_mint_primary</item>
+        <item name="dialogBackgroundColor">@color/lv_mint_surfaceContainerLow</item>
+    </style>
+
+    <!-- 4. Crimson Carbon (Dark) -->
+    <style name="LytsoStyle.CrimsonCarbon" parent="KeepassDXStyle.Night">
+        <item name="colorPrimary">@color/lv_crimson_primary</item>
+        <item name="colorPrimaryDark">@color/lv_crimson_primaryDark</item>
+        <item name="colorOnPrimary">@color/lv_crimson_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/lv_crimson_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/lv_crimson_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/lv_crimson_secondary</item>
+        <item name="colorOnSecondary">@color/lv_crimson_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/lv_crimson_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/lv_crimson_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/lv_crimson_tertiary</item>
+        <item name="colorOnTertiary">@color/lv_crimson_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/lv_crimson_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/lv_crimson_onTertiaryContainer</item>
+        <item name="colorError">@color/lv_crimson_error</item>
+        <item name="colorOnError">@color/lv_crimson_onError</item>
+        <item name="colorErrorContainer">@color/lv_crimson_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/lv_crimson_onErrorContainer</item>
+        <item name="android:windowBackground">@color/lv_crimson_background</item>
+        <item name="android:colorBackground">@color/lv_crimson_background</item>
+        <item name="colorOnBackground">@color/lv_crimson_onBackground</item>
+        <item name="colorSurface">@color/lv_crimson_surface</item>
+        <item name="colorOnSurface">@color/lv_crimson_onSurface</item>
+        <item name="colorSurfaceContainerLowest">@color/lv_crimson_surfaceContainerLowest</item>
+        <item name="colorSurfaceContainerLow">@color/lv_crimson_surfaceContainerLow</item>
+        <item name="colorSurfaceContainer">@color/lv_crimson_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/lv_crimson_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/lv_crimson_surfaceContainerHighest</item>
+        <item name="colorSurfaceVariant">@color/lv_crimson_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/lv_crimson_onSurfaceVariant</item>
+        <item name="colorOutline">@color/lv_crimson_outline</item>
+        <item name="colorSurfaceInverse">@color/lv_crimson_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/lv_crimson_inverseOnSurface</item>
+        <item name="colorPrimaryInverse">@color/lv_crimson_inversePrimary</item>
+        <item name="android:textColorHighlight">@color/lv_crimson_surfaceVariant</item>
+        <item name="android:textColorPrimary">@color/lv_crimson_primary</item>
+        <item name="dialogBackgroundColor">@color/lv_crimson_surfaceContainerHigh</item>
+    </style>
+
+    <!-- 4b. Rose Stone (Light Pair) -->
+    <style name="LytsoStyle.RoseStone" parent="KeepassDXStyle.Light">
+        <item name="colorPrimary">@color/lv_rosestone_primary</item>
+        <item name="colorPrimaryDark">@color/lv_rosestone_primaryDark</item>
+        <item name="colorOnPrimary">@color/lv_rosestone_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/lv_rosestone_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/lv_rosestone_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/lv_rosestone_secondary</item>
+        <item name="colorOnSecondary">@color/lv_rosestone_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/lv_rosestone_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/lv_rosestone_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/lv_rosestone_tertiary</item>
+        <item name="colorOnTertiary">@color/lv_rosestone_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/lv_rosestone_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/lv_rosestone_onTertiaryContainer</item>
+        <item name="colorError">@color/lv_rosestone_error</item>
+        <item name="colorOnError">@color/lv_rosestone_onError</item>
+        <item name="colorErrorContainer">@color/lv_rosestone_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/lv_rosestone_onErrorContainer</item>
+        <item name="android:windowBackground">@color/lv_rosestone_background</item>
+        <item name="android:colorBackground">@color/lv_rosestone_background</item>
+        <item name="colorOnBackground">@color/lv_rosestone_onBackground</item>
+        <item name="colorSurface">@color/lv_rosestone_surface</item>
+        <item name="colorOnSurface">@color/lv_rosestone_onSurface</item>
+        <item name="colorSurfaceContainerLowest">@color/lv_rosestone_surfaceContainerLowest</item>
+        <item name="colorSurfaceContainerLow">@color/lv_rosestone_surfaceContainerLow</item>
+        <item name="colorSurfaceContainer">@color/lv_rosestone_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/lv_rosestone_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/lv_rosestone_surfaceContainerHighest</item>
+        <item name="colorSurfaceVariant">@color/lv_rosestone_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/lv_rosestone_onSurfaceVariant</item>
+        <item name="colorOutline">@color/lv_rosestone_outline</item>
+        <item name="colorSurfaceInverse">@color/lv_rosestone_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/lv_rosestone_inverseOnSurface</item>
+        <item name="colorPrimaryInverse">@color/lv_rosestone_inversePrimary</item>
+        <item name="android:textColorHighlight">@color/lv_rosestone_surfaceVariant</item>
+        <item name="android:textColorPrimary">@color/lv_rosestone_primary</item>
+        <item name="dialogBackgroundColor">@color/lv_rosestone_surfaceContainerLow</item>
+    </style>
+
+    <!-- 5. Solar Amber (Dark) -->
+    <style name="LytsoStyle.SolarAmber" parent="KeepassDXStyle.Night">
+        <item name="colorPrimary">@color/lv_amber_primary</item>
+        <item name="colorPrimaryDark">@color/lv_amber_primaryDark</item>
+        <item name="colorOnPrimary">@color/lv_amber_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/lv_amber_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/lv_amber_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/lv_amber_secondary</item>
+        <item name="colorOnSecondary">@color/lv_amber_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/lv_amber_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/lv_amber_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/lv_amber_tertiary</item>
+        <item name="colorOnTertiary">@color/lv_amber_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/lv_amber_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/lv_amber_onTertiaryContainer</item>
+        <item name="colorError">@color/lv_amber_error</item>
+        <item name="colorOnError">@color/lv_amber_onError</item>
+        <item name="colorErrorContainer">@color/lv_amber_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/lv_amber_onErrorContainer</item>
+        <item name="android:windowBackground">@color/lv_amber_background</item>
+        <item name="android:colorBackground">@color/lv_amber_background</item>
+        <item name="colorOnBackground">@color/lv_amber_onBackground</item>
+        <item name="colorSurface">@color/lv_amber_surface</item>
+        <item name="colorOnSurface">@color/lv_amber_onSurface</item>
+        <item name="colorSurfaceContainerLowest">@color/lv_amber_surfaceContainerLowest</item>
+        <item name="colorSurfaceContainerLow">@color/lv_amber_surfaceContainerLow</item>
+        <item name="colorSurfaceContainer">@color/lv_amber_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/lv_amber_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/lv_amber_surfaceContainerHighest</item>
+        <item name="colorSurfaceVariant">@color/lv_amber_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/lv_amber_onSurfaceVariant</item>
+        <item name="colorOutline">@color/lv_amber_outline</item>
+        <item name="colorSurfaceInverse">@color/lv_amber_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/lv_amber_inverseOnSurface</item>
+        <item name="colorPrimaryInverse">@color/lv_amber_inversePrimary</item>
+        <item name="android:textColorHighlight">@color/lv_amber_surfaceVariant</item>
+        <item name="android:textColorPrimary">@color/lv_amber_primary</item>
+        <item name="dialogBackgroundColor">@color/lv_amber_surfaceContainerHigh</item>
+    </style>
+
+    <!-- 5b. Warm Sand (Light Pair) -->
+    <style name="LytsoStyle.WarmSand" parent="KeepassDXStyle.Light">
+        <item name="colorPrimary">@color/lv_sand_primary</item>
+        <item name="colorPrimaryDark">@color/lv_sand_primaryDark</item>
+        <item name="colorOnPrimary">@color/lv_sand_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/lv_sand_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/lv_sand_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/lv_sand_secondary</item>
+        <item name="colorOnSecondary">@color/lv_sand_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/lv_sand_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/lv_sand_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/lv_sand_tertiary</item>
+        <item name="colorOnTertiary">@color/lv_sand_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/lv_sand_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/lv_sand_onTertiaryContainer</item>
+        <item name="colorError">@color/lv_sand_error</item>
+        <item name="colorOnError">@color/lv_sand_onError</item>
+        <item name="colorErrorContainer">@color/lv_sand_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/lv_sand_onErrorContainer</item>
+        <item name="android:windowBackground">@color/lv_sand_background</item>
+        <item name="android:colorBackground">@color/lv_sand_background</item>
+        <item name="colorOnBackground">@color/lv_sand_onBackground</item>
+        <item name="colorSurface">@color/lv_sand_surface</item>
+        <item name="colorOnSurface">@color/lv_sand_onSurface</item>
+        <item name="colorSurfaceContainerLowest">@color/lv_sand_surfaceContainerLowest</item>
+        <item name="colorSurfaceContainerLow">@color/lv_sand_surfaceContainerLow</item>
+        <item name="colorSurfaceContainer">@color/lv_sand_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/lv_sand_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/lv_sand_surfaceContainerHighest</item>
+        <item name="colorSurfaceVariant">@color/lv_sand_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/lv_sand_onSurfaceVariant</item>
+        <item name="colorOutline">@color/lv_sand_outline</item>
+        <item name="colorSurfaceInverse">@color/lv_sand_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/lv_sand_inverseOnSurface</item>
+        <item name="colorPrimaryInverse">@color/lv_sand_inversePrimary</item>
+        <item name="android:textColorHighlight">@color/lv_sand_surfaceVariant</item>
+        <item name="android:textColorPrimary">@color/lv_sand_primary</item>
+        <item name="dialogBackgroundColor">@color/lv_sand_surfaceContainerLow</item>
+    </style>
+</resources>

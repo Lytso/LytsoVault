@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="style_name_obsidian_cyan">Обсидиан Циан / Арктическое Стекло</string>
+    <string name="style_name_midnight_violet">Полночный Фиолет / Мягкая Лаванда</string>
+    <string name="style_name_emerald_vault">Изумрудный Сейф / Северная Мята</string>
+    <string name="style_name_crimson_carbon">Багровый Карбон / Розовый Камень</string>
+    <string name="style_name_solar_amber">Солнечный Янтарь / Тёплый Песок</string>
+
+    <string-array name="cloud_sync_provider_names">
+        <item>S3 / Cloudflare R2 / MinIO</item>
+        <item>WebDAV (Nextcloud / NAS)</item>
+        <item>Google Drive (drive.file)</item>
+    </string-array>
+    <string-array name="cloud_sync_s3_preset_names">
+        <item>Cloudflare R2</item>
+        <item>AWS S3</item>
+        <item>MinIO</item>
+        <item>Свой S3</item>
+    </string-array>
+
+    <string name="cloud_sync_title">Облачная синхронизация</string>
+    <string name="cloud_sync_summary">S3 / R2, WebDAV или Google Drive с 5-уровневой защитой</string>
+    <string name="cloud_sync_channel_name">Оповещения синхронизации</string>
+    <string name="cloud_sync_channel_desc">Уведомления о конфликтах или пропаже файла в облаке</string>
+    <string name="cloud_sync_cat_status">Статус и действия</string>
+    <string name="cloud_sync_cat_provider">Облачный провайдер</string>
+    <string name="cloud_sync_cat_safety">Безопасность и автоматизация</string>
+    <string name="cloud_sync_default_vault_label">Основной сейф</string>
+
+    <string name="cloud_sync_state_idle">Готово — настройте провайдер</string>
+    <string name="cloud_sync_state_syncing">Синхронизация…</string>
+    <string name="cloud_sync_state_synced">Синхронизировано безопасно</string>
+    <string name="cloud_sync_state_merged">Слияние выполнено и загружено</string>
+    <string name="cloud_sync_state_conflict">Сохранена копия конфликта — проверьте</string>
+    <string name="cloud_sync_state_missing">Пауза — файл не найден в облаке (404)</string>
+    <string name="cloud_sync_state_error">Ошибка — локальный сейф в целости</string>
+
+    <string name="cloud_sync_never">никогда</string>
+    <string name="cloud_sync_none">нет</string>
+    <string name="cloud_sync_not_set">Не задано</string>
+    <string name="cloud_sync_secret_configured">Сохранено (Keystore AES-256-GCM)</string>
+    <string name="cloud_sync_auto_filled">Заполняется при первой загрузке</string>
+    <string name="cloud_sync_last_sync_line">Последняя синхр.: %1$s</string>
+    <string name="cloud_sync_integrity_line">ETag/Rev: %1$s  •  SHA-256: %2$s</string>
+    <string name="cloud_sync_note_line">Примечание: %1$s</string>
+    <string name="cloud_sync_local_vault_info">%1$s (%2$d Б) • Защищённое хранилище</string>
+    <string name="cloud_sync_no_local_vault">Локального сейфа нет. Импортируйте .kdbx или нажмите Синхронизировать.</string>
+
+    <string name="cloud_sync_now">Синхронизировать</string>
+    <string name="cloud_sync_now_summary">Проверить изменения, безопасно объединить и загрузить</string>
+    <string name="cloud_sync_open_vault">Открыть сейф</string>
+    <string name="cloud_sync_import_vault">Импортировать .kdbx</string>
+    <string name="cloud_sync_import_summary">Скопировать сейф в защищённую область</string>
+    <string name="cloud_sync_imported_ok">Импортировано в защиту: %1$s</string>
+    <string name="cloud_sync_saved">Настройки сохранены</string>
+    <string name="cloud_sync_manual_entry">Ввести вручную</string>
+
+    <string name="cloud_sync_provider_label">Провайдер</string>
+    <string name="cloud_sync_label_display_name">Название сейфа</string>
+    <string name="cloud_sync_hint_display_name">Название сейфа (напр. Основной)</string>
+    <string name="cloud_sync_label_remote_path">Путь в облаке</string>
+    <string name="cloud_sync_hint_remote_path">Удалённый путь (напр. vaults/personal.kdbx)</string>
+    <string name="cloud_sync_s3_preset_label">Пресет S3</string>
+    <string name="cloud_sync_hint_s3_endpoint">URL конечной точки</string>
+    <string name="cloud_sync_hint_s3_region">Регион (auto для R2)</string>
+    <string name="cloud_sync_hint_s3_bucket">Имя бакета</string>
+    <string name="cloud_sync_hint_s3_access_key">Access Key ID</string>
+    <string name="cloud_sync_hint_s3_secret_key">Secret Access Key</string>
+    <string name="cloud_sync_s3_path_style">Использовать path-style URL</string>
+    <string name="cloud_sync_check_versioning">Проверить версионирование</string>
+    <string name="cloud_sync_checking_versioning">Проверка версионирования…</string>
+    <string name="cloud_sync_versioning_hint">Совет: включите версионирование объектов на 30 дней.</string>
+    <string name="cloud_sync_versioning_enabled">Версионирование ВКЛЮЧЕНО.</string>
+    <string name="cloud_sync_versioning_disabled">Внимание: версионирование ВЫКЛЮЧЕНО.</string>
+    <string name="cloud_sync_versioning_unknown">Не удалось проверить статус версионирования.</string>
+    <string name="cloud_sync_hint_webdav_url">Базовый URL WebDAV (HTTPS)</string>
+    <string name="cloud_sync_hint_webdav_user">Имя пользователя</string>
+    <string name="cloud_sync_hint_webdav_password">Пароль / Токен</string>
+    <string name="cloud_sync_drive_connected">Подключено (папка drive.file)</string>
+    <string name="cloud_sync_drive_disconnected">Отключено — нажмите для входа</string>
+    <string name="cloud_sync_hint_drive_client_id">Google OAuth Client ID (PKCE)</string>
+    <string name="cloud_sync_drive_connect">Аккаунт Google Drive</string>
+    <string name="cloud_sync_drive_client_id_missing">Сначала введите Google OAuth Client ID.</string>
+    <string name="cloud_sync_hint_drive_folder">ID папки Drive (root)</string>
+    <string name="cloud_sync_drive_pick_folder">Папка Drive</string>
+    <string name="cloud_sync_hint_drive_file_id">ID файла Drive</string>
+
+    <string name="cloud_sync_auto_sync">Автосинхронизация при сохранении</string>
+    <string name="cloud_sync_auto_sync_summary">Атомарная загрузка с If-Match и тихим слиянием</string>
+    <string name="cloud_sync_auto_pull">Проверять облако при открытии</string>
+    <string name="cloud_sync_auto_pull_summary">Искать более новую версию перед разблокировкой</string>
+    <string name="cloud_sync_allow_http">Разрешить небезопасный HTTP</string>
+    <string name="cloud_sync_allow_http_summary">Только локальная сеть — не рекомендуется</string>
+
+    <string name="cloud_sync_snapshots_title">Локальные снимки</string>
+    <string name="cloud_sync_snapshots_btn">Снимки (%1$d/5)</string>
+    <string name="cloud_sync_snapshots_summary">Резервные копии перед любой перезаписью</string>
+    <string name="cloud_sync_no_snapshots">Снимков пока нет.</string>
+    <string name="cloud_sync_restore_title">Восстановить снимок?</string>
+    <string name="cloud_sync_restore_confirm">Восстановить снимок #%1$d? Текущий сейф будет сохранён заранее.</string>
+    <string name="cloud_sync_restore_action">Восстановить</string>
+    <string name="cloud_sync_restored_ok">Снимок восстановлен</string>
+    <string name="cloud_sync_conflicts_title">Копии конфликтов</string>
+    <string name="cloud_sync_conflicts_btn">Конфликты (%1$d)</string>
+    <string name="cloud_sync_conflicts_summary">Нажмите для проверки и ручного слияния</string>
+    <string name="cloud_sync_no_conflicts">Копий конфликтов нет.</string>
+    <string name="cloud_sync_reupload_title">Файл в облаке отсутствует (404)</string>
+    <string name="cloud_sync_reupload_confirm">Файл исчез из облака, локальный сейф цел. Загрузить заново с If-None-Match: *?</string>
+    <string name="cloud_sync_reupload_action">Загрузить локальный сейф</string>
+
+    <string name="cloud_sync_msg_uptodate">Уже актуально</string>
+    <string name="cloud_sync_msg_uploaded">Загружено с If-Match</string>
+    <string name="cloud_sync_msg_downloaded">Скачана более новая версия</string>
+    <string name="cloud_sync_msg_merged">Объединено за %1$d попыт. и загружено</string>
+    <string name="cloud_sync_msg_conflict">Сохранена копия конфликта: %1$s</string>
+    <string name="cloud_sync_msg_missing">Файл пропал (404). Автосинхронизация на паузе.</string>
+    <string name="cloud_sync_msg_error">Ошибка синхронизации: %1$s</string>
+    <string name="cloud_sync_error_config_missing">Конфигурация не найдена</string>
+    <string name="cloud_sync_error_invalid_provider">Неверные настройки провайдера</string>
+    <string name="cloud_sync_error_oauth">Ошибка входа Google Drive</string>
+    <string name="cloud_sync_error_folders">Не удалось получить список папок</string>
+    <string name="cloud_sync_error_import">Ошибка импорта</string>
+    <string name="cloud_sync_error_restore">Ошибка восстановления</string>
+
+    <string name="cloud_sync_notif_missing_title">LytsoVault: Файл отсутствует</string>
+    <string name="cloud_sync_notif_missing_text">Пауза для %1$s (404). Локальный сейф цел.</string>
+    <string name="cloud_sync_notif_conflict_title">LytsoVault: Конфликт</string>
+    <string name="cloud_sync_notif_conflict_text">Сохранено %1$s после конфликта.</string>
+</resources>

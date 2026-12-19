@@ -201,14 +201,8 @@ object PreferencesUtil {
     }
 
     fun setStyle(context: Context, styleString: String) {
-        var tempThemeString = styleString
-        if (!context.isContributingUser()) {
-            if (tempThemeString in BuildConfig.STYLES_DISABLED) {
-                tempThemeString = Stylish.defaultStyle(context)
-            }
-        }
-        // Store light style to show selection in array list
-        tempThemeString = Stylish.retrieveEquivalentLightStyle(context, tempThemeString)
+        // Store light style pair to keep list selection aligned across brightness modes
+        val tempThemeString = Stylish.retrieveEquivalentLightStyle(context, styleString)
         PreferenceManager.getDefaultSharedPreferences(context).edit {
             putString(context.getString(R.string.setting_style_key), tempThemeString)
         }

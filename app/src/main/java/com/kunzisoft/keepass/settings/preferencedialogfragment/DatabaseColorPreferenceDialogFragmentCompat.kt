@@ -29,7 +29,7 @@ import android.view.Window
 import android.widget.CompoundButton
 import androidx.annotation.ColorInt
 import androidx.appcompat.app.AlertDialog
-import com.kunzisoft.androidclearchroma.view.ChromaColorView
+import com.lytso.vault.ui.VaultColorPickerView
 import com.kunzisoft.keepass.R
 import com.kunzisoft.keepass.database.ContextualDatabase
 
@@ -37,7 +37,7 @@ class DatabaseColorPreferenceDialogFragmentCompat : DatabaseSavePreferenceDialog
 
     private lateinit var rootView: View
     private lateinit var enableSwitchView: CompoundButton
-    private lateinit var chromaColorView: ChromaColorView
+    private lateinit var colorPickerView: VaultColorPickerView
 
     var onColorSelectedListener: ((color: Int?) -> Unit)? = null
 
@@ -49,7 +49,7 @@ class DatabaseColorPreferenceDialogFragmentCompat : DatabaseSavePreferenceDialog
 
         rootView = requireActivity().layoutInflater.inflate(R.layout.fragment_color_picker, null)
         enableSwitchView = rootView.findViewById(R.id.switch_element)
-        chromaColorView = rootView.findViewById(R.id.chroma_color_view)
+        colorPickerView = rootView.findViewById(R.id.vault_color_picker_view)
 
         if (savedInstanceState != null) {
             if (savedInstanceState.containsKey(ARG_INITIAL_COLOR)) {
@@ -69,9 +69,9 @@ class DatabaseColorPreferenceDialogFragmentCompat : DatabaseSavePreferenceDialog
             }
         }
         enableSwitchView.isChecked = mActivated
-        chromaColorView.currentColor = mDefaultColor
+        colorPickerView.currentColor = mDefaultColor
 
-        chromaColorView.setOnColorChangedListener {
+        colorPickerView.setOnColorChangedListener {
             if (!enableSwitchView.isChecked)
                 enableSwitchView.isChecked = true
         }
@@ -103,7 +103,7 @@ class DatabaseColorPreferenceDialogFragmentCompat : DatabaseSavePreferenceDialog
             enableSwitchView.isChecked = false
             initColor = DEFAULT_COLOR
         }
-        chromaColorView.currentColor = initColor
+        colorPickerView.currentColor = initColor
         arguments?.putInt(ARG_INITIAL_COLOR, initColor)
     }
 
@@ -111,7 +111,7 @@ class DatabaseColorPreferenceDialogFragmentCompat : DatabaseSavePreferenceDialog
         super.onDialogClosed(database, positiveResult)
         if (positiveResult) {
             val newColor: Int? = if (enableSwitchView.isChecked)
-                chromaColorView.currentColor
+                colorPickerView.currentColor
             else
                 null
             onColorSelectedListener?.invoke(newColor)
@@ -130,7 +130,7 @@ class DatabaseColorPreferenceDialogFragmentCompat : DatabaseSavePreferenceDialog
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putInt(ARG_INITIAL_COLOR, chromaColorView.currentColor)
+        outState.putInt(ARG_INITIAL_COLOR, colorPickerView.currentColor)
         outState.putBoolean(ARG_ACTIVATED, mActivated)
     }
 

@@ -22,6 +22,7 @@ package com.kunzisoft.keepass.settings
 import android.app.Activity
 import android.app.backup.BackupManager
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.view.MenuItem
@@ -48,6 +49,7 @@ import com.kunzisoft.keepass.timeout.TimeoutHelper
 import com.kunzisoft.keepass.view.showError
 import com.kunzisoft.keepass.viewmodels.SetMainCredentialViewModel
 import com.kunzisoft.keepass.viewmodels.SettingsViewModel
+import com.lytso.vault.cloudsync.ui.NestedCloudSyncSettingsFragment
 import kotlinx.coroutines.launch
 import org.joda.time.DateTime
 import java.util.Properties
@@ -101,6 +103,7 @@ open class SettingsActivity
     private var toolbar: Toolbar? = null
     private var lockView: FloatingActionButton? = null
     private var footer: TextView? = null
+    private var pendingOAuthRedirectUri: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -153,6 +156,7 @@ open class SettingsActivity
             // Eat state
             intent.removeExtra(FRAGMENT_ARG)
         }
+        handleIncomingIntent(intent)
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -192,6 +196,38 @@ open class SettingsActivity
         }
 
         return super.onOptionsItemSelected(item)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.extras?.containsKey(FRAGMENT_ARG) == true) {
+            intent.extras?.getString(FRAGMENT_ARG)?.let { fragmentScreenName ->
+                runCatching { NestedSettingsFragment.Screen.valueOf(fragmentScreenName) }
+                    .onSuccess { screen -> onNestedPreferenceSelected(screen, true) }
+            }
+            intent.removeExtra(FRAGMENT_ARG)
+        }
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme != "com.lytso.vault" || data.host != "oauth2redirect") return
+        intent.data = null
+        val activeCloud = supportFragmentManager.findFragmentByTag(TAG_NESTED) as? NestedCloudSyncSettingsFragment
+        if (activeCloud != null && activeCloud.isAdded) {
+            activeCloud.handleOAuthRedirect(data)
+        } else {
+            pendingOAuthRedirectUri = data
+            replaceFragment(NestedSettingsFragment.Screen.CLOUD_SYNC, true)
+        }
+    }
+
+    fun consumePendingOAuthRedirect(): Uri? {
+        val uri = pendingOAuthRedirectUri
+        pendingOAuthRedirectUri = null
+        return uri
     }
 
     override fun onStop() {
@@ -284,7 +320,7 @@ open class SettingsActivity
         private const val SHOW_LOCK = "SHOW_LOCK"
         private const val TITLE_KEY = "TITLE_KEY"
         private const val TAG_NESTED = "TAG_NESTED"
-        private const val FRAGMENT_ARG = "FRAGMENT_ARG"
+        const val FRAGMENT_ARG = "FRAGMENT_ARG"
 
         fun launch(activity: Activity, timeoutEnable: Boolean) {
             val intent = Intent(activity, SettingsActivity::class.java)
@@ -293,6 +329,14 @@ open class SettingsActivity
                 activity.startActivity(intent)
             } else if (TimeoutHelper.checkTimeAndLockIfTimeout(activity)) {
                 activity.startActivity(intent)
+            }
+        }
+
+        fun createCloudSyncIntent(context: android.content.Context): Intent {
+            return Intent(context, SettingsActivity::class.java).apply {
+                putExtra(TIMEOUT_ENABLE_KEY, false)
+                putExtra(FRAGMENT_ARG, NestedSettingsFragment.Screen.CLOUD_SYNC.name)
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
         }
     }

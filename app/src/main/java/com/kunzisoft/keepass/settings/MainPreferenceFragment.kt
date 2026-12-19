@@ -20,7 +20,6 @@
 package com.kunzisoft.keepass.settings
 
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
@@ -32,7 +31,8 @@ import androidx.preference.PreferenceFragmentCompat
 import com.kunzisoft.keepass.R
 import com.kunzisoft.keepass.database.ContextualDatabase
 import com.kunzisoft.keepass.viewmodels.DatabaseViewModel
-import com.lytso.vault.cloudsync.ui.CloudSyncSettingsActivity
+import com.lytso.vault.cloudsync.CloudSyncManager
+import com.lytso.vault.cloudsync.SyncState
 import kotlinx.coroutines.launch
 
 class MainPreferenceFragment : PreferenceFragmentCompat() {
@@ -83,10 +83,11 @@ class MainPreferenceFragment : PreferenceFragmentCompat() {
         // add listeners for non-default actions
         findPreference<Preference>(getString(R.string.settings_cloud_sync_key))?.apply {
             onPreferenceClickListener = Preference.OnPreferenceClickListener {
-                startActivity(Intent(requireContext(), CloudSyncSettingsActivity::class.java))
-                true
+                mCallback?.onNestedPreferenceSelected(NestedSettingsFragment.Screen.CLOUD_SYNC)
+                false
             }
         }
+        refreshCloudSyncSummary()
 
         findPreference<Preference>(getString(R.string.settings_app_key))?.apply {
             onPreferenceClickListener = Preference.OnPreferenceClickListener {
@@ -138,6 +139,27 @@ class MainPreferenceFragment : PreferenceFragmentCompat() {
         }
 
         checkDatabaseLoaded(mDatabase?.loaded == true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshCloudSyncSummary()
+    }
+
+    private fun refreshCloudSyncSummary() {
+        val pref = findPreference<Preference>(getString(R.string.settings_cloud_sync_key)) ?: return
+        val cfg = runCatching {
+            CloudSyncManager.getInstance(requireContext()).configStore.loadAll().firstOrNull()
+        }.getOrNull()
+        pref.summary = when (cfg?.syncState) {
+            SyncState.SYNCING -> getString(R.string.cloud_sync_state_syncing)
+            SyncState.SYNCED -> getString(R.string.cloud_sync_state_synced)
+            SyncState.MERGED -> getString(R.string.cloud_sync_state_merged)
+            SyncState.CONFLICT_SAVED -> getString(R.string.cloud_sync_state_conflict)
+            SyncState.REMOTE_MISSING -> getString(R.string.cloud_sync_state_missing)
+            SyncState.ERROR -> getString(R.string.cloud_sync_state_error)
+            else -> getString(R.string.cloud_sync_summary)
+        }
     }
 
     interface Callback {

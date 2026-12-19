@@ -26,6 +26,7 @@ import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.TwoStatePreference
 import com.kunzisoft.keepass.R
 import com.kunzisoft.keepass.activities.dialogs.UnderDevelopmentFeatureDialogFragment
+import com.lytso.vault.cloudsync.ui.NestedCloudSyncSettingsFragment
 
 abstract class NestedSettingsFragment : PreferenceFragmentCompat() {
 
@@ -36,7 +37,8 @@ abstract class NestedSettingsFragment : PreferenceFragmentCompat() {
         APPEARANCE,
         DATABASE,
         DATABASE_SECURITY,
-        DATABASE_MASTER_KEY
+        DATABASE_MASTER_KEY,
+        CLOUD_SYNC
     }
 
     fun getScreen(): Screen {
@@ -76,6 +78,7 @@ abstract class NestedSettingsFragment : PreferenceFragmentCompat() {
                 Screen.DATABASE,
                 Screen.DATABASE_SECURITY,
                 Screen.DATABASE_MASTER_KEY -> NestedDatabaseSettingsFragment()
+                Screen.CLOUD_SYNC -> NestedCloudSyncSettingsFragment()
             }
             // supply arguments to bundle.
             val args = Bundle()
@@ -93,6 +96,7 @@ abstract class NestedSettingsFragment : PreferenceFragmentCompat() {
                 Screen.DATABASE -> resources.getString(R.string.menu_database_settings)
                 Screen.DATABASE_SECURITY -> resources.getString(R.string.menu_security_settings)
                 Screen.DATABASE_MASTER_KEY -> resources.getString(R.string.menu_master_key_settings)
+                Screen.CLOUD_SYNC -> resources.getString(R.string.cloud_sync_title)
             }
         }
     }

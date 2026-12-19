@@ -22,8 +22,8 @@ import androidx.core.app.NotificationCompat
 import com.kunzisoft.keepass.R
 import com.kunzisoft.keepass.database.ContextualDatabase
 import com.kunzisoft.keepass.hardware.HardwareKey
+import com.kunzisoft.keepass.settings.SettingsActivity
 import com.kunzisoft.keepass.utils.AppUtil.getLimits
-import com.lytso.vault.cloudsync.ui.CloudSyncSettingsActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -173,12 +173,12 @@ class CloudSyncManager private constructor(context: Context) {
         challengeResponseRetriever: (HardwareKey, ByteArray?) -> ByteArray = { _, _ -> ByteArray(0) }
     ): SyncOutcome {
         val config = configStore.getById(vaultId)
-            ?: return SyncOutcome.Error("Vault sync configuration not found")
+            ?: return SyncOutcome.Error(appContext.getString(R.string.cloud_sync_error_config_missing))
         val localFile = managedVaultFile(config.vaultId, config.localFileName)
         val provider = try {
             buildProvider(config)
         } catch (e: Exception) {
-            val msg = e.message ?: "Invalid provider configuration"
+            val msg = e.message ?: appContext.getString(R.string.cloud_sync_error_invalid_provider)
             configStore.updateConfig(config.copy(syncState = SyncState.ERROR, lastError = msg))
             return SyncOutcome.Error(msg)
         }
@@ -214,7 +214,7 @@ class CloudSyncManager private constructor(context: Context) {
 
     suspend fun reuploadAfterRemoteMissing(vaultId: String): SyncOutcome {
         val config = configStore.getById(vaultId)
-            ?: return SyncOutcome.Error("Vault sync configuration not found")
+            ?: return SyncOutcome.Error(appContext.getString(R.string.cloud_sync_error_config_missing))
         val localFile = managedVaultFile(config.vaultId, config.localFileName)
         val provider = buildProvider(config)
         val outcome = engine.reuploadAfterRemoteMissing(config, localFile, provider, configStore)
@@ -268,7 +268,7 @@ class CloudSyncManager private constructor(context: Context) {
 
     private fun notifyAlert(id: Int, title: String, text: String) {
         try {
-            val intent = Intent(appContext, CloudSyncSettingsActivity::class.java)
+            val intent = SettingsActivity.createCloudSyncIntent(appContext)
             val pi = PendingIntent.getActivity(
                 appContext,
                 id,

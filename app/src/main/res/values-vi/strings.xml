@@ -683,17 +683,6 @@
     <string name="style_name_reply">Trả lời</string>
     <string name="style_name_kunzite">Kunzite</string>
     <string name="style_name_follow_system">Theo hệ thống</string>
-    <string-array name="list_style_names">
-        <item>@string/style_name_forest</item>
-        <item>@string/style_name_divine</item>
-        <item>@string/style_name_classic</item>
-        <item>@string/style_name_simple</item>
-        <item>@string/style_name_moon</item>
-        <item>@string/style_name_sun</item>
-        <item>@string/style_name_reply</item>
-        <item>@string/style_name_kunzite</item>
-        <item>@string/style_name_follow_system</item>
-    </string-array>
     <string name="style_brightness_title">Độ sáng của chủ đề</string>
     <string name="style_brightness_summary">Chọn chủ đề sáng hoặc tối</string>
     <string name="style_name_light">Sáng</string>

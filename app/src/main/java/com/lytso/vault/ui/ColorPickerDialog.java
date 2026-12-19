@@ -37,6 +37,7 @@ public final class ColorPickerDialog {
 
     public static void show(Activity activity, final VaultTheme theme, String title,
                             String initialHex, final Callback cb) {
+        if (!UiKit.isAlive(activity) || !UiKit.allowDialog()) return;
         final float[] hsv = {200f, 0.8f, 0.9f};
         boolean enabled = false;
         if (initialHex != null && !initialHex.trim().isEmpty()) {
@@ -49,12 +50,13 @@ public final class ColorPickerDialog {
 
         ScrollView scroll = new ScrollView(activity);
         LinearLayout body = UiKit.vbox(activity);
-        int p = UiKit.dp(activity, 16);
-        body.setPadding(p, UiKit.dp(activity, 10), p, p);
+        int p = UiKit.dp(activity, 20);
+        body.setPadding(p, UiKit.dp(activity, 12), p, p);
 
         final CheckBox cbEnable = new CheckBox(activity);
         cbEnable.setText(R.string.label_color_enable);
         cbEnable.setTextColor(theme.text);
+        cbEnable.setMinHeight(UiKit.dp(activity, 44));
         cbEnable.setChecked(enabled);
         body.addView(cbEnable, UiKit.matchWrap(0, UiKit.dp(activity, 8)));
 
@@ -157,7 +159,7 @@ public final class ColorPickerDialog {
         body.addView(grid, UiKit.matchWrap(UiKit.dp(activity, 12), 0));
         scroll.addView(body);
 
-        UiKit.dialog(activity, theme)
+        UiKit.safeShow(activity, UiKit.dialog(activity, theme)
                 .setTitle(title)
                 .setView(scroll)
                 .setPositiveButton(R.string.btn_save, new DialogInterface.OnClickListener() {
@@ -168,8 +170,7 @@ public final class ColorPickerDialog {
                 .setNeutralButton(R.string.btn_clear, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) { cb.onColorPicked(""); }
                 })
-                .setNegativeButton(R.string.btn_cancel, null)
-                .show();
+                .setNegativeButton(R.string.btn_cancel, null));
     }
 
     private static String toHex(int color) {

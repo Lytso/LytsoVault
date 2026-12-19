@@ -153,7 +153,7 @@ public final class EntryEditActivity extends Activity {
                                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                                 i.addCategory(Intent.CATEGORY_OPENABLE);
                                 i.setType("image/*");
-                                startActivityForResult(i, REQ_IMPORT_ICON);
+                                UiKit.launchForResultNow(EntryEditActivity.this, i, REQ_IMPORT_ICON, false);
                             }
                         });
             }
@@ -197,7 +197,7 @@ public final class EntryEditActivity extends Activity {
         body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_password)));
         LinearLayout pwRow = UiKit.hbox(this);
         pwRow.addView(etPass, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        pwRow.addView(UiKit.iconButton(this, VectorIconView.ICON_EYE, theme.textDim, 36, new View.OnClickListener() {
+        pwRow.addView(UiKit.iconButton(this, VectorIconView.ICON_EYE, theme.textDim, 40, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 passVisible = !passVisible;
                 etPass.setInputType(passVisible
@@ -206,12 +206,11 @@ public final class EntryEditActivity extends Activity {
                 etPass.setSelection(etPass.getText().length());
             }
         }));
-        pwRow.addView(UiKit.iconButton(this, VectorIconView.ICON_DICE, theme.accent, 36, new View.OnClickListener() {
+        pwRow.addView(UiKit.iconButton(this, VectorIconView.ICON_DICE, theme.accent, 40, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Intent i = new Intent(EntryEditActivity.this, GeneratorActivity.class);
                 i.putExtra(GeneratorActivity.EXTRA_PICK_MODE, true);
-                startActivityForResult(i, REQ_GEN);
-                UiKit.slideForward(EntryEditActivity.this);
+                UiKit.safeStartForResult(EntryEditActivity.this, i, REQ_GEN, true);
             }
         }));
         body.addView(pwRow);
@@ -263,7 +262,7 @@ public final class EntryEditActivity extends Activity {
         body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_tags)));
         LinearLayout tagRow = UiKit.hbox(this);
         tagRow.addView(etTags, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        tagRow.addView(UiKit.iconButton(this, VectorIconView.ICON_PLUS, theme.accent, 36, new View.OnClickListener() {
+        tagRow.addView(UiKit.iconButton(this, VectorIconView.ICON_PLUS, theme.accent, 40, new View.OnClickListener() {
             @Override public void onClick(View v) { pickExistingTag(db); }
         }));
         body.addView(tagRow);
@@ -273,6 +272,7 @@ public final class EntryEditActivity extends Activity {
         cbExpires = new CheckBox(this);
         cbExpires.setText(R.string.label_expires);
         cbExpires.setTextColor(theme.text);
+        cbExpires.setMinHeight(UiKit.dp(this, 44));
         cbExpires.setChecked(expires);
         body.addView(cbExpires);
         btnExpiry = UiKit.secondaryBtn(this, theme, formatExpiry());
@@ -306,7 +306,7 @@ public final class EntryEditActivity extends Activity {
                     Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                     i.addCategory(Intent.CATEGORY_OPENABLE);
                     i.setType("*/*");
-                    startActivityForResult(i, REQ_ADD_ATT);
+                    UiKit.safeStartForResult(EntryEditActivity.this, i, REQ_ADD_ATT, false);
                 }
             });
             body.addView(addAtt, UiKit.matchWrap(UiKit.dp(this, 8), 0));
@@ -518,6 +518,7 @@ public final class EntryEditActivity extends Activity {
                         VaultSession.saveActive(EntryEditActivity.this);
                         runOnUiThread(new Runnable() {
                             @Override public void run() {
+                                if (!UiKit.isAlive(EntryEditActivity.this)) return;
                                 overlay.hide();
                                 Toast.makeText(EntryEditActivity.this, R.string.label_saved, Toast.LENGTH_SHORT).show();
                                 finish();
@@ -527,6 +528,7 @@ public final class EntryEditActivity extends Activity {
                     } catch (final Exception e) {
                         runOnUiThread(new Runnable() {
                             @Override public void run() {
+                                if (!UiKit.isAlive(EntryEditActivity.this)) return;
                                 overlay.hide();
                                 Toast.makeText(EntryEditActivity.this,
                                         getString(R.string.label_save_failed, e.getMessage()), Toast.LENGTH_LONG).show();
@@ -549,30 +551,55 @@ public final class EntryEditActivity extends Activity {
             String pw = data.getStringExtra(GeneratorActivity.EXTRA_RESULT);
             if (pw != null) etPass.setText(pw);
         } else if (reqCode == REQ_IMPORT_ICON && data.getData() != null) {
-            try {
-                byte[] bytes = VaultSession.readUri(this, data.getData());
-                customIconUuid = VaultSession.database.addCustomIcon(bytes, data.getData().getLastPathSegment());
-                KeePassIcons.clearCache();
-                iconPreview.bind(VaultSession.database, iconId, customIconUuid, theme.accent);
-            } catch (Exception e) {
-                Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_SHORT).show();
-            }
-        } else if (reqCode == REQ_ADD_ATT && data.getData() != null && entryUuid != null) {
-            try {
-                Uri uri = data.getData();
-                byte[] bytes = VaultSession.readUri(this, uri);
-                String name = uri.getLastPathSegment();
-                if (name == null || name.isEmpty()) name = "attachment.bin";
-                int sl = name.lastIndexOf('/');
-                if (sl >= 0) name = name.substring(sl + 1);
-                XmlNode entry = VaultSession.database.findEntryByUuid(entryUuid);
-                if (entry != null) {
-                    VaultSession.database.addAttachment(entry, name, bytes, true);
-                    refreshAttachments(VaultSession.database, entry);
+            final Uri uri = data.getData();
+            overlay.show(getString(R.string.label_saving), "");
+            new Thread(() -> {
+                try {
+                    byte[] bytes = VaultSession.readUri(this, uri);
+                    if (bytes.length > 512 * 1024) throw new IllegalArgumentException("Icon > 512 KB");
+                    final String cid = VaultSession.database.addCustomIcon(bytes, uri.getLastPathSegment());
+                    KeePassIcons.clearCache();
+                    runOnUiThread(() -> {
+                        if (!UiKit.isAlive(this)) return;
+                        overlay.hide();
+                        customIconUuid = cid;
+                        if (VaultSession.database != null) iconPreview.bind(VaultSession.database, iconId, customIconUuid, theme.accent);
+                    });
+                } catch (final Exception e) {
+                    runOnUiThread(() -> {
+                        if (!UiKit.isAlive(this)) return;
+                        overlay.hide();
+                        Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_SHORT).show();
+                    });
                 }
-            } catch (Exception e) {
-                Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_SHORT).show();
-            }
+            }).start();
+        } else if (reqCode == REQ_ADD_ATT && data.getData() != null && entryUuid != null) {
+            final Uri uri = data.getData();
+            overlay.show(getString(R.string.label_saving), "");
+            new Thread(() -> {
+                try {
+                    byte[] bytes = VaultSession.readUri(this, uri);
+                    String name = uri.getLastPathSegment();
+                    if (name == null || name.isEmpty()) name = "attachment.bin";
+                    int sl = name.lastIndexOf('/');
+                    if (sl >= 0) name = name.substring(sl + 1);
+                    final String finalName = name;
+                    final KdbxDatabase db = VaultSession.database;
+                    final XmlNode entry = db != null ? db.findEntryByUuid(entryUuid) : null;
+                    if (entry != null) db.addAttachment(entry, finalName, bytes, true);
+                    runOnUiThread(() -> {
+                        if (!UiKit.isAlive(this)) return;
+                        overlay.hide();
+                        if (entry != null) refreshAttachments(db, entry);
+                    });
+                } catch (final Exception e) {
+                    runOnUiThread(() -> {
+                        if (!UiKit.isAlive(this)) return;
+                        overlay.hide();
+                        Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_SHORT).show();
+                    });
+                }
+            }).start();
         }
     }
 

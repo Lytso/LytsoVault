@@ -128,6 +128,13 @@ public final class VaultActivity extends Activity {
         totpHandler.removeCallbacks(totpTick);
     }
 
+    @Override
+    protected void onDestroy() {
+        totpHandler.removeCallbacks(totpTick);
+        com.lytso.vault.core.BiometricHelper.onActivityDestroyed(this);
+        super.onDestroy();
+    }
+
     private XmlNode currentGroup() {
         KdbxDatabase db = VaultSession.database;
         if (db == null) return null;
@@ -145,17 +152,18 @@ public final class VaultActivity extends Activity {
         FrameLayout outer = new FrameLayout(this);
         LinearLayout root = UiKit.vbox(this);
 
-        // Top action icons
+        // Top action icons with generous spacing
         LinearLayout actions = UiKit.hbox(this);
         if (!VaultSession.readOnly) {
             actions.addView(UiKit.iconButton(this, VectorIconView.ICON_SAVE,
-                    db.dirty ? theme.warn : theme.secondary, 32, new View.OnClickListener() {
+                    db.dirty ? theme.warn : theme.secondary, 34, new View.OnClickListener() {
                         @Override public void onClick(View v) { saveNow(); }
                     }));
         }
-        actions.addView(UiKit.iconButton(this, VectorIconView.ICON_SORT, theme.textDim, 32,
+        actions.addView(UiKit.iconButton(this, VectorIconView.ICON_SORT, theme.textDim, 34,
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
+                        if (!UiKit.allowNav()) return;
                         SortDialog.show(VaultActivity.this, theme, sortOpts, new SortDialog.Callback() {
                             @Override public void onSortChanged(KdbxDatabase.SortOptions opts) {
                                 sortOpts = opts;
@@ -164,19 +172,18 @@ public final class VaultActivity extends Activity {
                         });
                     }
                 }));
-        actions.addView(UiKit.iconButton(this, VectorIconView.ICON_SETTINGS, theme.textDim, 32,
+        actions.addView(UiKit.iconButton(this, VectorIconView.ICON_SETTINGS, theme.textDim, 34,
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
-                        startActivity(new Intent(VaultActivity.this, SettingsActivity.class));
-                        UiKit.slideForward(VaultActivity.this);
+                        UiKit.safeStart(VaultActivity.this, new Intent(VaultActivity.this, SettingsActivity.class), true);
                     }
                 }));
-        actions.addView(UiKit.iconButton(this, VectorIconView.ICON_MORE, theme.textDim, 32,
+        actions.addView(UiKit.iconButton(this, VectorIconView.ICON_MORE, theme.textDim, 34,
                 new View.OnClickListener() {
-                    @Override public void onClick(View v) { showOverflowMenu(); }
+                    @Override public void onClick(View v) { if (UiKit.allowNav()) showOverflowMenu(); }
                 }));
         if (AppPrefs.showLockButton(this)) {
-            actions.addView(UiKit.iconButton(this, VectorIconView.ICON_LOCK, theme.danger, 32,
+            actions.addView(UiKit.iconButton(this, VectorIconView.ICON_LOCK, theme.danger, 34,
                     new View.OnClickListener() {
                         @Override public void onClick(View v) { lockAndExit(); }
                     }));
@@ -202,8 +209,7 @@ public final class VaultActivity extends Activity {
                     @Override public void onClick(View v) {
                         Intent i = new Intent(VaultActivity.this, SettingsActivity.class);
                         i.putExtra(SettingsActivity.EXTRA_PANEL, SettingsActivity.PANEL_CLOUD);
-                        startActivity(i);
-                        UiKit.slideForward(VaultActivity.this);
+                        UiKit.safeStart(VaultActivity.this, i, true);
                     }
                 });
                 metaRow.addView(badge);
@@ -261,8 +267,8 @@ public final class VaultActivity extends Activity {
         // Recycled ListView (fast for 1,000+ entries!)
         listView = new ListView(this);
         listView.setDivider(null);
-        listView.setDividerHeight(UiKit.dp(this, 8));
-        listView.setPadding(UiKit.dp(this, 12), UiKit.dp(this, 4), UiKit.dp(this, 12), UiKit.dp(this, 88));
+        listView.setDividerHeight(UiKit.dp(this, 10));
+        listView.setPadding(UiKit.dp(this, 14), UiKit.dp(this, 6), UiKit.dp(this, 14), UiKit.dp(this, 92));
         listView.setClipToPadding(false);
         adapter = new NodeAdapter();
         listView.setAdapter(adapter);
@@ -570,8 +576,7 @@ public final class VaultActivity extends Activity {
                     } else {
                         Intent i = new Intent(VaultActivity.this, EntryDetailActivity.class);
                         i.putExtra(EntryDetailActivity.EXTRA_UUID, item.node.childText("UUID", ""));
-                        startActivity(i);
-                        UiKit.slideForward(VaultActivity.this);
+                        UiKit.safeStart(VaultActivity.this, i, true);
                     }
                 }
             });
@@ -596,41 +601,43 @@ public final class VaultActivity extends Activity {
             getString(R.string.menu_templates),
             getString(R.string.menu_empty_recycle)
         };
-        UiKit.dialog(this, theme).setItems(opts, new DialogInterface.OnClickListener() {
+        UiKit.safeShow(this, UiKit.dialog(this, theme).setItems(opts, new DialogInterface.OnClickListener() {
             @Override public void onClick(DialogInterface d, int w) {
+                if (VaultSession.database == null) return;
                 if (w == 0) {
-                    startActivity(new Intent(VaultActivity.this, GeneratorActivity.class));
-                    UiKit.slideForward(VaultActivity.this);
+                    UiKit.safeStart(VaultActivity.this, new Intent(VaultActivity.this, GeneratorActivity.class), true);
                 } else if (w == 1) showTagsPicker();
                 else if (w == 2) reloadNow();
                 else if (w == 3) {
                     Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                     i.addCategory(Intent.CATEGORY_OPENABLE);
                     i.setType("*/*");
-                    startActivityForResult(i, REQ_MERGE_KDBX);
+                    UiKit.safeStartForResult(VaultActivity.this, i, REQ_MERGE_KDBX, false);
                 } else if (w == 4) showDbInfo();
                 else if (w == 5) openTemplatesGroup();
                 else confirmEmptyRecycleBin();
             }
-        }).show();
+        }));
     }
 
     private void showTagsPicker() {
+        if (VaultSession.database == null) return;
         final List<String> tags = VaultSession.database.getAllTags();
         if (tags.isEmpty()) {
             Toast.makeText(this, R.string.label_no_tags, Toast.LENGTH_SHORT).show();
             return;
         }
         String[] arr = tags.toArray(new String[0]);
-        UiKit.dialog(this, theme).setTitle(R.string.menu_tags).setItems(arr, new DialogInterface.OnClickListener() {
+        UiKit.safeShow(this, UiKit.dialog(this, theme).setTitle(R.string.menu_tags).setItems(arr, new DialogInterface.OnClickListener() {
             @Override public void onClick(DialogInterface d, int w) {
                 tagFilter = tags.get(w);
                 refreshData();
             }
-        }).show();
+        }));
     }
 
     private void openTemplatesGroup() {
+        if (VaultSession.database == null) return;
         XmlNode g = VaultSession.database.ensureTemplatesGroup();
         groupUuidStack.clear();
         groupUuidStack.add(VaultSession.database.getRootGroup().childText("UUID", ""));
@@ -640,6 +647,7 @@ public final class VaultActivity extends Activity {
 
     private void showDbInfo() {
         KdbxDatabase db = VaultSession.database;
+        if (db == null) return;
         String msg = getString(R.string.label_db_name) + ": " + db.getDatabaseName()
                 + "\nFormat: KDBX " + db.versionLabel()
                 + "\nCipher: " + db.cipherLabel()
@@ -651,8 +659,8 @@ public final class VaultActivity extends Activity {
                 + "\nCustom Icons: " + db.getCustomIcons().size()
                 + "\nInner Binaries: " + db.innerBinaries.size()
                 + "\nMode: " + (VaultSession.readOnly ? "Read-Only" : "Read-Write");
-        UiKit.dialog(this, theme).setTitle(R.string.menu_db_info).setMessage(msg)
-                .setPositiveButton(android.R.string.ok, null).show();
+        UiKit.safeShow(this, UiKit.dialog(this, theme).setTitle(R.string.menu_db_info).setMessage(msg)
+                .setPositiveButton(android.R.string.ok, null));
     }
 
     private void showAddDialog() {
@@ -663,11 +671,11 @@ public final class VaultActivity extends Activity {
         };
         UiKit.dialog(this, theme).setItems(opts, new DialogInterface.OnClickListener() {
             @Override public void onClick(DialogInterface d, int w) {
+                if (VaultSession.database == null) return;
                 if (w == 0) {
                     Intent i = new Intent(VaultActivity.this, EntryEditActivity.class);
                     i.putExtra(EntryEditActivity.EXTRA_GROUP_UUID, currentGroup().childText("UUID", ""));
-                    startActivity(i);
-                    UiKit.slideForward(VaultActivity.this);
+                    UiKit.safeStart(VaultActivity.this, i, true);
                 } else if (w == 1) {
                     pickTemplateToCreate();
                 } else {
@@ -685,6 +693,7 @@ public final class VaultActivity extends Activity {
     }
 
     private void pickTemplateToCreate() {
+        if (VaultSession.database == null) return;
         final List<XmlNode> tpls = VaultSession.database.getTemplates();
         if (tpls.isEmpty()) {
             Toast.makeText(this, R.string.label_no_templates, Toast.LENGTH_SHORT).show();
@@ -692,19 +701,20 @@ public final class VaultActivity extends Activity {
         }
         String[] names = new String[tpls.size()];
         for (int i = 0; i < tpls.size(); i++) names[i] = KdbxDatabase.getEntryString(tpls.get(i), "Title");
-        UiKit.dialog(this, theme).setTitle(R.string.btn_add_from_template).setItems(names, new DialogInterface.OnClickListener() {
+        UiKit.safeShow(this, UiKit.dialog(this, theme).setTitle(R.string.btn_add_from_template).setItems(names, new DialogInterface.OnClickListener() {
             @Override public void onClick(DialogInterface d, int w) {
+                if (VaultSession.database == null) return;
                 XmlNode created = VaultSession.database.createEntryFromTemplate(currentGroup(), tpls.get(w));
                 Intent i = new Intent(VaultActivity.this, EntryEditActivity.class);
                 i.putExtra(EntryEditActivity.EXTRA_ENTRY_UUID, created.childText("UUID", ""));
-                startActivity(i);
-                UiKit.slideForward(VaultActivity.this);
+                UiKit.safeStart(VaultActivity.this, i, true);
             }
-        }).show();
+        }));
     }
 
     private void showGroupMenu(final XmlNode group) {
         final KdbxDatabase db = VaultSession.database;
+        if (db == null || group == null) return;
         boolean inRb = db.isInRecycleBin(group);
         String[] opts = {
             getString(R.string.btn_open_vault),
@@ -713,8 +723,9 @@ public final class VaultActivity extends Activity {
             getString(inRb ? R.string.btn_restore : R.string.btn_delete),
             getString(R.string.btn_delete_forever)
         };
-        UiKit.dialog(this, theme).setTitle(group.childText("Name", "Group")).setItems(opts, new DialogInterface.OnClickListener() {
+        UiKit.safeShow(this, UiKit.dialog(this, theme).setTitle(group.childText("Name", "Group")).setItems(opts, new DialogInterface.OnClickListener() {
             @Override public void onClick(DialogInterface d, int w) {
+                if (VaultSession.database == null) return;
                 if (w == 0) { groupUuidStack.add(group.childText("UUID", "")); refreshData(); }
                 else if (w == 1) {
                     GroupEditDialog.show(VaultActivity.this, theme, db, currentGroup(), group, new GroupEditDialog.Callback() {
@@ -725,6 +736,7 @@ public final class VaultActivity extends Activity {
                         @Override public void onRequestImportCustomIcon() { requestIconImport(); }
                     });
                 } else if (w == 2) pickGroupTarget(target -> {
+                    if (VaultSession.database == null) return;
                     db.moveGroup(group, target);
                     if (AppPrefs.isAutoSave(VaultActivity.this)) saveNow();
                     refreshData();
@@ -736,11 +748,12 @@ public final class VaultActivity extends Activity {
                     refreshData();
                 } else confirmDeleteGroupForever(group);
             }
-        }).show();
+        }));
     }
 
     private void showEntryMenu(final XmlNode entry) {
         final KdbxDatabase db = VaultSession.database;
+        if (db == null || entry == null) return;
         final boolean inRb = db.isInRecycleBin(entry);
         String[] opts = {
             getString(R.string.btn_copy_user),
@@ -751,9 +764,10 @@ public final class VaultActivity extends Activity {
             getString(R.string.btn_copy_to_group),
             getString(inRb ? R.string.btn_restore : R.string.btn_delete)
         };
-        UiKit.dialog(this, theme).setTitle(KdbxDatabase.getEntryString(entry, "Title"))
+        UiKit.safeShow(this, UiKit.dialog(this, theme).setTitle(KdbxDatabase.getEntryString(entry, "Title"))
                 .setItems(opts, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
+                        if (VaultSession.database == null) return;
                         if (w == 0) ClipboardGuard.copySensitive(VaultActivity.this,
                                 getString(R.string.label_username), KdbxDatabase.getEntryString(entry, "UserName"), false);
                         else if (w == 1) UserVerificationDialog.ensureVerified(VaultActivity.this, theme,
@@ -768,11 +782,13 @@ public final class VaultActivity extends Activity {
                             if (AppPrefs.isAutoSave(VaultActivity.this)) saveNow();
                             refreshData();
                         } else if (w == 4) pickGroupTarget(target -> {
+                            if (VaultSession.database == null) return;
                             db.moveEntry(entry, target);
                             if (AppPrefs.isAutoSave(VaultActivity.this)) saveNow();
                             refreshData();
                         });
                         else if (w == 5) pickGroupTarget(target -> {
+                            if (VaultSession.database == null) return;
                             db.copyEntryToGroup(entry, target);
                             if (AppPrefs.isAutoSave(VaultActivity.this)) saveNow();
                             refreshData();
@@ -784,12 +800,13 @@ public final class VaultActivity extends Activity {
                             refreshData();
                         }
                     }
-                }).show();
+                }));
     }
 
     private interface GroupPickCb { void onPicked(XmlNode target); }
 
     private void pickGroupTarget(final GroupPickCb cb) {
+        if (VaultSession.database == null) return;
         final List<XmlNode> groups = VaultSession.database.getAllGroups();
         String[] names = new String[groups.size()];
         for (int i = 0; i < groups.size(); i++) {
@@ -801,38 +818,40 @@ public final class VaultActivity extends Activity {
             }
             names[i] = sb.toString();
         }
-        UiKit.dialog(this, theme).setTitle(R.string.title_pick_group).setItems(names, new DialogInterface.OnClickListener() {
+        UiKit.safeShow(this, UiKit.dialog(this, theme).setTitle(R.string.title_pick_group).setItems(names, new DialogInterface.OnClickListener() {
             @Override public void onClick(DialogInterface d, int w) { cb.onPicked(groups.get(w)); }
-        }).show();
+        }));
     }
 
     private void confirmDeleteGroupForever(final XmlNode g) {
-        UiKit.dialog(this, theme).setMessage(getString(R.string.label_delete_group_confirm, g.childText("Name", "Group")))
+        UiKit.safeShow(this, UiKit.dialog(this, theme).setMessage(getString(R.string.label_delete_group_confirm, g.childText("Name", "Group")))
                 .setPositiveButton(R.string.btn_delete, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
+                        if (VaultSession.database == null) return;
                         VaultSession.database.deleteGroup(g, true);
                         if (AppPrefs.isAutoSave(VaultActivity.this)) saveNow();
                         refreshData();
                     }
-                }).setNegativeButton(R.string.btn_cancel, null).show();
+                }).setNegativeButton(R.string.btn_cancel, null));
     }
 
     private void confirmEmptyRecycleBin() {
-        UiKit.dialog(this, theme).setMessage(R.string.label_empty_recycle_confirm)
+        UiKit.safeShow(this, UiKit.dialog(this, theme).setMessage(R.string.label_empty_recycle_confirm)
                 .setPositiveButton(R.string.btn_delete, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
+                        if (VaultSession.database == null) return;
                         VaultSession.database.emptyRecycleBin();
                         if (AppPrefs.isAutoSave(VaultActivity.this)) saveNow();
                         refreshData();
                     }
-                }).setNegativeButton(R.string.btn_cancel, null).show();
+                }).setNegativeButton(R.string.btn_cancel, null));
     }
 
     private void requestIconImport() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("image/*");
-        startActivityForResult(i, REQ_IMPORT_ICON);
+        UiKit.launchForResultNow(this, i, REQ_IMPORT_ICON, false);
     }
 
     private void saveNow() {
@@ -847,6 +866,7 @@ public final class VaultActivity extends Activity {
                     VaultSession.saveActive(VaultActivity.this);
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
+                            if (!UiKit.isAlive(VaultActivity.this)) return;
                             overlay.hide();
                             if (AppPrefs.showActionMessages(VaultActivity.this)) {
                                 Toast.makeText(VaultActivity.this, R.string.label_saved, Toast.LENGTH_SHORT).show();
@@ -857,6 +877,7 @@ public final class VaultActivity extends Activity {
                 } catch (final Exception e) {
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
+                            if (!UiKit.isAlive(VaultActivity.this)) return;
                             overlay.hide();
                             Toast.makeText(VaultActivity.this,
                                     getString(R.string.label_save_failed, e.getMessage()), Toast.LENGTH_LONG).show();
@@ -875,6 +896,7 @@ public final class VaultActivity extends Activity {
                     VaultSession.reloadActive(VaultActivity.this);
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
+                            if (!UiKit.isAlive(VaultActivity.this)) return;
                             overlay.hide();
                             Toast.makeText(VaultActivity.this, R.string.label_reloaded, Toast.LENGTH_SHORT).show();
                             refreshData();
@@ -883,6 +905,7 @@ public final class VaultActivity extends Activity {
                 } catch (final Exception e) {
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
+                            if (!UiKit.isAlive(VaultActivity.this)) return;
                             overlay.hide();
                             Toast.makeText(VaultActivity.this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
                         }
@@ -899,14 +922,30 @@ public final class VaultActivity extends Activity {
         if (resCode != RESULT_OK || data == null || data.getData() == null) return;
         final Uri uri = data.getData();
         if (reqCode == REQ_IMPORT_ICON) {
-            try {
-                byte[] bytes = VaultSession.readUri(this, uri);
-                VaultSession.database.addCustomIcon(bytes, uri.getLastPathSegment());
-                KeePassIcons.clearCache();
-                Toast.makeText(this, R.string.label_icon_imported, Toast.LENGTH_SHORT).show();
-            } catch (Exception e) {
-                Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_SHORT).show();
-            }
+            overlay.show(getString(R.string.btn_import_icon), "");
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        byte[] bytes = VaultSession.readUri(VaultActivity.this, uri);
+                        if (bytes.length > 512 * 1024) throw new IllegalArgumentException("Icon too large (>512 KB)");
+                        if (VaultSession.database == null) throw new IllegalStateException("Vault locked");
+                        VaultSession.database.addCustomIcon(bytes, uri.getLastPathSegment());
+                        KeePassIcons.clearCache();
+                        runOnUiThread(() -> {
+                            if (!UiKit.isAlive(VaultActivity.this)) return;
+                            overlay.hide();
+                            Toast.makeText(VaultActivity.this, R.string.label_icon_imported, Toast.LENGTH_SHORT).show();
+                            refreshData();
+                        });
+                    } catch (final Exception e) {
+                        runOnUiThread(() -> {
+                            if (!UiKit.isAlive(VaultActivity.this)) return;
+                            overlay.hide();
+                            Toast.makeText(VaultActivity.this, String.valueOf(e.getMessage()), Toast.LENGTH_SHORT).show();
+                        });
+                    }
+                }
+            }).start();
         } else if (reqCode == REQ_MERGE_KDBX) {
             UiKit.textDialog(this, theme, getString(R.string.menu_merge), "", false, true, new UiKit.TextCallback() {
                 @Override public void onText(final String pw) {
@@ -919,10 +958,12 @@ public final class VaultActivity extends Activity {
                                 KdbxDatabase other = KdbxCodec.read(raw, pwB, null);
                                 Bytes.wipe(raw);
                                 Bytes.wipe(pwB);
+                                if (VaultSession.database == null) throw new IllegalStateException("Vault locked");
                                 KdbxMerger.mergeInto(VaultSession.database, other);
                                 VaultSession.database.dirty = true;
                                 runOnUiThread(new Runnable() {
                                     @Override public void run() {
+                                        if (!UiKit.isAlive(VaultActivity.this)) return;
                                         overlay.hide();
                                         Toast.makeText(VaultActivity.this, R.string.label_merged_ok, Toast.LENGTH_SHORT).show();
                                         refreshData();
@@ -931,6 +972,7 @@ public final class VaultActivity extends Activity {
                             } catch (final Exception e) {
                                 runOnUiThread(new Runnable() {
                                     @Override public void run() {
+                                        if (!UiKit.isAlive(VaultActivity.this)) return;
                                         overlay.hide();
                                         Toast.makeText(VaultActivity.this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
                                     }

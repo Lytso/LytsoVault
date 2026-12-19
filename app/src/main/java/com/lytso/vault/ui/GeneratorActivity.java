@@ -72,16 +72,16 @@ public final class GeneratorActivity extends Activity {
         final Button bPh = phraseTab ? UiKit.primaryBtn(this, theme, getString(R.string.tab_passphrase))
                 : UiKit.secondaryBtn(this, theme, getString(R.string.tab_passphrase));
         LinearLayout.LayoutParams t1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        t1.rightMargin = UiKit.dp(this, 8);
+        t1.rightMargin = UiKit.dp(this, 10);
         bPw.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { if (phraseTab) { phraseTab = false; buildUi(); } }
+            @Override public void onClick(View v) { if (phraseTab && UiKit.allowNav()) { phraseTab = false; buildUi(); } }
         });
         bPh.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { if (!phraseTab) { phraseTab = true; buildUi(); } }
+            @Override public void onClick(View v) { if (!phraseTab && UiKit.allowNav()) { phraseTab = true; buildUi(); } }
         });
         tabs.addView(bPw, t1);
         tabs.addView(bPh, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        body.addView(tabs, UiKit.matchWrap(0, UiKit.dp(this, 12)));
+        body.addView(tabs, UiKit.matchWrap(0, UiKit.dp(this, 14)));
 
         // Output card
         LinearLayout outCard = UiKit.card(this, theme, false);
@@ -96,7 +96,7 @@ public final class GeneratorActivity extends Activity {
         final LinearLayout actions = UiKit.hbox(this);
         Button btnRegen = UiKit.secondaryBtn(this, theme, getString(R.string.btn_regenerate));
         LinearLayout.LayoutParams r1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        r1.rightMargin = UiKit.dp(this, 8);
+        r1.rightMargin = UiKit.dp(this, 10);
         Button btnAct = UiKit.primaryBtn(this, theme, getString(pickMode ? R.string.btn_use : R.string.btn_copy));
         btnAct.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -164,8 +164,8 @@ public final class GeneratorActivity extends Activity {
             ctrl.addView(optBox(R.string.gen_at_least_one, opts.atLeastOneFromEach, v -> { opts.atLeastOneFromEach = v; regen.run(); }));
             ctrl.addView(optBox(R.string.gen_exclude_ambiguous, opts.excludeAmbiguous, v -> { opts.excludeAmbiguous = v; regen.run(); }));
 
-            ctrl.addView(UiKit.mono(this, getString(R.string.gen_consider), 10, theme.textDim, true),
-                    UiKit.matchWrap(UiKit.dp(this, 8), 0));
+            ctrl.addView(UiKit.mono(this, getString(R.string.gen_consider), 11f, theme.textDim, true),
+                    UiKit.matchWrap(UiKit.dp(this, 12), UiKit.dp(this, 4)));
             final EditText etConsider = UiKit.input(this, theme, "", true);
             etConsider.setText(opts.considerChars);
             etConsider.addTextChangedListener(new TextWatcher() {
@@ -176,9 +176,10 @@ public final class GeneratorActivity extends Activity {
                 }
                 @Override public void afterTextChanged(Editable s) {}
             });
-            ctrl.addView(etConsider, UiKit.matchWrap(UiKit.dp(this, 2), UiKit.dp(this, 6)));
+            ctrl.addView(etConsider, UiKit.matchWrap(0, UiKit.dp(this, 10)));
 
-            ctrl.addView(UiKit.mono(this, getString(R.string.gen_ignore), 10, theme.textDim, true));
+            ctrl.addView(UiKit.mono(this, getString(R.string.gen_ignore), 11f, theme.textDim, true),
+                    UiKit.matchWrap(0, UiKit.dp(this, 4)));
             final EditText etIgnore = UiKit.input(this, theme, "", true);
             etIgnore.setText(opts.ignoreChars);
             etIgnore.addTextChangedListener(new TextWatcher() {
@@ -271,6 +272,8 @@ public final class GeneratorActivity extends Activity {
         CheckBox c = new CheckBox(this);
         c.setText(resId);
         c.setTextColor(theme.text);
+        c.setMinHeight(UiKit.dp(this, 44));
+        c.setPadding(UiKit.dp(this, 6), UiKit.dp(this, 4), 0, UiKit.dp(this, 4));
         c.setChecked(checked);
         c.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean isChecked) { cb.onToggle(isChecked); }

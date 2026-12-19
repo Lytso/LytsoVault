@@ -27,19 +27,21 @@ public final class UserVerificationDialog {
 
     public static void ensureVerified(final Activity activity, final VaultTheme theme,
                                       final String reason, final Callback onOk) {
+        if (!UiKit.isAlive(activity)) return;
         if (!VaultSession.needsUserVerification(activity)) {
             onOk.onVerified();
             return;
         }
         BiometricHelper.verifyUser(activity, reason, new BiometricHelper.VerifyCallback() {
             @Override public void onVerified() {
-                onOk.onVerified();
+                if (UiKit.isAlive(activity)) onOk.onVerified();
             }
             @Override public void onFallbackPassword() {
-                promptDatabasePassword(activity, theme, reason, onOk);
+                if (UiKit.isAlive(activity)) promptDatabasePassword(activity, theme, reason, onOk);
             }
             @Override public void onError(String message) {
-                if (message != null && !message.equalsIgnoreCase("Canceled")
+                if (UiKit.isAlive(activity) && message != null
+                        && !message.equalsIgnoreCase("Canceled")
                         && !message.toLowerCase().contains("cancel")) {
                     Toast.makeText(activity, message, Toast.LENGTH_SHORT).show();
                 }
@@ -49,17 +51,18 @@ public final class UserVerificationDialog {
 
     public static void promptDatabasePassword(final Activity activity, final VaultTheme theme,
                                               String reason, final Callback onOk) {
+        if (!UiKit.isAlive(activity)) return;
         final EditText et = UiKit.input(activity, theme, activity.getString(R.string.hint_password), true);
         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         LinearLayout wrap = UiKit.vbox(activity);
-        int p = UiKit.dp(activity, 18);
-        wrap.setPadding(p, UiKit.dp(activity, 10), p, 0);
+        int p = UiKit.dp(activity, 20);
+        wrap.setPadding(p, UiKit.dp(activity, 12), p, UiKit.dp(activity, 4));
         if (reason != null && !reason.isEmpty()) {
-            wrap.addView(UiKit.text(activity, reason, 12.5f, theme.textDim, false),
-                    UiKit.matchWrap(0, UiKit.dp(activity, 8)));
+            wrap.addView(UiKit.text(activity, reason, 13f, theme.textDim, false),
+                    UiKit.matchWrap(0, UiKit.dp(activity, 10)));
         }
         wrap.addView(et);
-        UiKit.dialog(activity, theme)
+        UiKit.safeShow(activity, UiKit.dialog(activity, theme)
                 .setTitle(R.string.label_uv_title)
                 .setView(wrap)
                 .setPositiveButton(R.string.btn_unlock, new DialogInterface.OnClickListener() {
@@ -69,13 +72,12 @@ public final class UserVerificationDialog {
                         Bytes.wipe(pw);
                         if (ok) {
                             VaultSession.markUserVerified();
-                            onOk.onVerified();
-                        } else {
+                            if (UiKit.isAlive(activity)) onOk.onVerified();
+                        } else if (UiKit.isAlive(activity)) {
                             Toast.makeText(activity, R.string.label_uv_wrong_password, Toast.LENGTH_SHORT).show();
                         }
                     }
                 })
-                .setNegativeButton(R.string.btn_cancel, null)
-                .show();
+                .setNegativeButton(R.string.btn_cancel, null));
     }
 }

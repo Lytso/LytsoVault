@@ -45,7 +45,20 @@ public final class ImageViewerActivity extends Activity {
         if (entry == null) { finish(); return; }
         byte[] data = VaultSession.database.getAttachmentBytes(entry, att);
         if (data == null || data.length == 0) { finish(); return; }
-        Bitmap bm = BitmapFactory.decodeByteArray(data, 0, data.length);
+        Bitmap bm;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+            int sample = 1;
+            int maxDim = Math.max(bounds.outWidth, bounds.outHeight);
+            while (maxDim / sample > 2048) sample *= 2;
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sample;
+            bm = BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+        } catch (Throwable ignored) {
+            bm = null;
+        }
         if (bm == null) { finish(); return; }
 
         LinearLayout root = UiKit.vbox(this);

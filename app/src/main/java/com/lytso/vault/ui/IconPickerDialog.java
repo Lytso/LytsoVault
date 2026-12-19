@@ -34,8 +34,9 @@ public final class IconPickerDialog {
     public static void show(final Activity activity, final VaultTheme theme,
                             final KdbxDatabase db, int currentStandard, final String currentCustom,
                             final Callback cb) {
+        if (!UiKit.isAlive(activity) || db == null || !UiKit.allowDialog()) return;
         LinearLayout root = UiKit.vbox(activity);
-        int pad = UiKit.dp(activity, 12);
+        int pad = UiKit.dp(activity, 16);
         root.setPadding(pad, pad, pad, pad);
 
         LinearLayout tabs = UiKit.hbox(activity);
@@ -134,7 +135,7 @@ public final class IconPickerDialog {
                     });
                     iv.setOnLongClickListener(new View.OnLongClickListener() {
                         @Override public boolean onLongClick(View v) {
-                            UiKit.dialog(activity, theme)
+                            UiKit.safeShow(activity, UiKit.dialog(activity, theme)
                                     .setMessage(R.string.label_delete_custom_icon_confirm)
                                     .setPositiveButton(R.string.btn_delete, new DialogInterface.OnClickListener() {
                                         @Override public void onClick(DialogInterface d, int w) {
@@ -143,7 +144,7 @@ public final class IconPickerDialog {
                                             showCusHolder[0].run();
                                         }
                                     })
-                                    .setNegativeButton(R.string.btn_cancel, null).show();
+                                    .setNegativeButton(R.string.btn_cancel, null));
                             return true;
                         }
                     });
@@ -163,6 +164,6 @@ public final class IconPickerDialog {
         if (currentCustom != null && !currentCustom.isEmpty()) showCusHolder[0].run();
         else showStd.run();
 
-        dlg.show();
+        UiKit.safeShow(activity, dlg);
     }
 }

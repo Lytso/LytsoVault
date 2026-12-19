@@ -497,8 +497,8 @@
     <string name="pref_mk_force">Forçar troca da chave (dias)</string>
     <string name="pref_mk_force_once">Forçar troca na próxima abertura</string>
 
-    <string name="about_body">LytsoVault v2.1.0
-Edição nativa pura do Android SDK com paridade completa ao KeePassDX — zero AndroidX, Material, Kotlin stdlib, OkHttp, Room ou BouncyCastle.
+    <string name="about_body">LytsoVault v2.1.1
+Edição nativa pura do Android SDK — zero AndroidX, Material, Kotlin stdlib, OkHttp, Room ou BouncyCastle.
 
 • Motor KDBX 3.1 / 4.0 / 4.1 lossless
 • AES-256-CBC, ChaCha20, Twofish-256

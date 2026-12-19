@@ -40,10 +40,11 @@ public final class GroupEditDialog {
     public static void show(final Activity activity, final VaultTheme theme,
                             final KdbxDatabase db, final XmlNode parentGroup,
                             final XmlNode existingGroup, final Callback cb) {
+        if (!UiKit.isAlive(activity) || db == null || !UiKit.allowDialog()) return;
         ScrollView scroll = new ScrollView(activity);
         LinearLayout body = UiKit.vbox(activity);
-        int p = UiKit.dp(activity, 16);
-        body.setPadding(p, UiKit.dp(activity, 8), p, p);
+        int p = UiKit.dp(activity, 20);
+        body.setPadding(p, UiKit.dp(activity, 12), p, p);
 
         final int[] iconId = { existingGroup != null ? KdbxDatabase.getNodeIconId(existingGroup, 48) : 48 };
         final String[] customIcon = { existingGroup != null ? existingGroup.childText("CustomIconUUID", "") : "" };
@@ -93,6 +94,7 @@ public final class GroupEditDialog {
         final CheckBox cbExpires = new CheckBox(activity);
         cbExpires.setText(R.string.label_expires);
         cbExpires.setTextColor(theme.text);
+        cbExpires.setMinHeight(UiKit.dp(activity, 44));
         cbExpires.setChecked(expiresInit);
         body.addView(cbExpires);
 
@@ -134,7 +136,7 @@ public final class GroupEditDialog {
         body.addView(etSeq, UiKit.matchWrap(UiKit.dp(activity, 2), 0));
 
         scroll.addView(body);
-        UiKit.dialog(activity, theme)
+        UiKit.safeShow(activity, UiKit.dialog(activity, theme)
                 .setTitle(existingGroup != null ? R.string.btn_edit_group : R.string.btn_add_group)
                 .setView(scroll)
                 .setPositiveButton(R.string.btn_save, new DialogInterface.OnClickListener() {
@@ -159,8 +161,7 @@ public final class GroupEditDialog {
                         cb.onSaved(g);
                     }
                 })
-                .setNegativeButton(R.string.btn_cancel, null)
-                .show();
+                .setNegativeButton(R.string.btn_cancel, null));
     }
 
     private static int inheritIndex(String v) {

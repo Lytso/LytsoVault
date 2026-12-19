@@ -24,10 +24,11 @@ public final class SearchFilterDialog {
 
     public static void show(final Activity activity, VaultTheme theme,
                             final KdbxDatabase.SearchParameters current, final Callback cb) {
+        if (!UiKit.isAlive(activity) || !UiKit.allowDialog()) return;
         ScrollView scroll = new ScrollView(activity);
         LinearLayout body = UiKit.vbox(activity);
-        int p = UiKit.dp(activity, 18);
-        body.setPadding(p, UiKit.dp(activity, 8), p, p);
+        int p = UiKit.dp(activity, 20);
+        body.setPadding(p, UiKit.dp(activity, 12), p, p);
 
         final CheckBox cbCase = box(activity, theme, R.string.srch_case, current.caseSensitive);
         final CheckBox cbRegex = box(activity, theme, R.string.srch_regex, current.isRegex);
@@ -53,7 +54,7 @@ public final class SearchFilterDialog {
         for (CheckBox c : all) body.addView(c);
         scroll.addView(body);
 
-        UiKit.dialog(activity, theme)
+        UiKit.safeShow(activity, UiKit.dialog(activity, theme)
                 .setTitle(R.string.title_search_filters)
                 .setView(scroll)
                 .setPositiveButton(R.string.btn_save, new DialogInterface.OnClickListener() {
@@ -79,14 +80,14 @@ public final class SearchFilterDialog {
                         cb.onFiltersApplied(p2);
                     }
                 })
-                .setNegativeButton(R.string.btn_cancel, null)
-                .show();
+                .setNegativeButton(R.string.btn_cancel, null));
     }
 
     private static CheckBox box(Activity a, VaultTheme t, int resId, boolean checked) {
         CheckBox c = new CheckBox(a);
         c.setText(resId);
         c.setTextColor(t.text);
+        c.setMinHeight(UiKit.dp(a, 44));
         c.setChecked(checked);
         return c;
     }

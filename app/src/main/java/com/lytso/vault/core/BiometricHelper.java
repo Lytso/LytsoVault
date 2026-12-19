@@ -3,7 +3,7 @@
  * Copyright 2018-2026 Jeremy Jamet / Kunzisoft (device unlock & user verification parity).
  * GPL-3.0-or-later — Part of LytsoVault.
  * Native BiometricPrompt (API 28-36) + KeyguardManager fallback (API 23-28) with AndroidKeyStore AES-256-GCM.
- * Supports both BIOMETRIC_STRONG vault unlock (with optional keyfile) and BIOMETRIC/PIN/Pattern User Verification.
+ * Hardened against stalling/wedged vendor fingerprint HALs: canAuthenticate() NEVER blocks the UI thread!
  */
 package com.lytso.vault.core;
 
@@ -17,6 +17,7 @@ import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.os.Build;
 import android.os.CancellationSignal;
+import android.os.SystemClock;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 
@@ -25,9 +26,16 @@ import com.lytso.vault.crypto.Bytes;
 
 import org.json.JSONObject;
 
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.Enumeration;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -50,34 +58,143 @@ public final class BiometricHelper {
         void onError(String message);
     }
 
+    public interface SupportCallback {
+        void onResult(boolean supported);
+    }
+
     public static final int REQ_CONFIRM_DEVICE_CRED = 9801;
     private static final String PREFS = "lytsovault_bio";
     private static final String ANDROID_KS = "AndroidKeyStore";
     private static final String ALIAS_PREFIX = "lytsovault_bio_";
 
+    // Dedicated daemon pool so a hung vendor IAuthService Binder call can NEVER ANR the UI thread.
+    private static final ExecutorService PROBE_EXEC = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "lv-bio-probe");
+        t.setDaemon(true);
+        return t;
+    });
+    private static final long PROBE_CACHE_MS = 30_000L;
+    private static final long PROBE_TIMEOUT_MS = 800L;
+    private static volatile Boolean cachedBioSupported = null;
+    private static volatile long cachedBioAtMs = 0L;
+    private static volatile boolean bioServiceHung = false;
+
+    private static final AtomicBoolean promptActive = new AtomicBoolean(false);
+    private static CancellationSignal activeSignal;
+    private static WeakReference<Activity> activeOwner;
     private static VerifyCallback pendingLegacyVerify;
 
     private BiometricHelper() {}
 
-    public static boolean isSupported(Context ctx) {
-        if (Build.VERSION.SDK_INT < 28) return false;
-        if (Build.VERSION.SDK_INT >= 29) {
-            BiometricManager bm = ctx.getSystemService(BiometricManager.class);
-            if (bm == null) return false;
-            return bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS;
+    public static void onActivityDestroyed(Activity a) {
+        if (a == null) return;
+        Activity owner = activeOwner != null ? activeOwner.get() : null;
+        if (owner == a) {
+            CancellationSignal sig = activeSignal;
+            activeSignal = null;
+            activeOwner = null;
+            pendingLegacyVerify = null;
+            promptActive.set(false);
+            if (sig != null) {
+                try { sig.cancel(); } catch (Throwable ignored) {}
+            }
         }
-        return true;
+    }
+
+    public static boolean isBioServiceKnownHealthy() {
+        return !bioServiceHung;
+    }
+
+    /**
+     * Non-blocking check returning cached health status (never runs Binder IPC on UI thread).
+     */
+    public static boolean isSupportedCached() {
+        if (Build.VERSION.SDK_INT < 28 || bioServiceHung) return false;
+        Boolean c = cachedBioSupported;
+        return c != null && c;
+    }
+
+    /**
+     * Probes BiometricManager off the main thread with a hard 800ms timeout.
+     */
+    public static void checkSupportedAsync(final Activity activity, final SupportCallback cb) {
+        if (Build.VERSION.SDK_INT < 28) {
+            cb.onResult(false);
+            return;
+        }
+        if (bioServiceHung) {
+            cb.onResult(false);
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        Boolean c = cachedBioSupported;
+        if (c != null && (now - cachedBioAtMs) < PROBE_CACHE_MS) {
+            cb.onResult(c);
+            return;
+        }
+        final Context appCtx = activity.getApplicationContext();
+        PROBE_EXEC.execute(new Runnable() {
+            @Override public void run() {
+                boolean ok = false;
+                if (bioServiceHung) {
+                    ok = false;
+                } else if (Build.VERSION.SDK_INT >= 29) {
+                    ExecutorService inner = Executors.newSingleThreadExecutor(r -> {
+                        Thread t = new Thread(r, "lv-bio-ipc");
+                        t.setDaemon(true);
+                        return t;
+                    });
+                    try {
+                        Future<Boolean> fut = inner.submit(new Callable<Boolean>() {
+                            @Override public Boolean call() {
+                                BiometricManager bm = appCtx.getSystemService(BiometricManager.class);
+                                if (bm == null) return false;
+                                if (Build.VERSION.SDK_INT >= 30) {
+                                    return bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                                            == BiometricManager.BIOMETRIC_SUCCESS;
+                                }
+                                return bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS;
+                            }
+                        });
+                        ok = fut.get(PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                    } catch (Throwable e) {
+                        // Vendor IAuthService stalled or failed — disable for process lifetime and fall back to PIN/password.
+                        bioServiceHung = true;
+                        ok = false;
+                    } finally {
+                        inner.shutdownNow();
+                    }
+                } else {
+                    ok = true;
+                }
+                cachedBioSupported = ok;
+                cachedBioAtMs = SystemClock.elapsedRealtime();
+                final boolean res = ok;
+                activity.runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (!activity.isFinishing() && !activity.isDestroyed()) cb.onResult(res);
+                    }
+                });
+            }
+        });
     }
 
     public static boolean isDeviceCredentialSupported(Context ctx) {
-        KeyguardManager km = (KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
-        if (km == null) return false;
-        return km.isDeviceSecure();
+        try {
+            KeyguardManager km = (KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
+            return km != null && km.isDeviceSecure();
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     public static boolean hasStored(Context ctx, String vaultKey) {
-        return ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .contains(hashKey(vaultKey));
+        try {
+            return ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .contains(hashKey(vaultKey));
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     public static void clear(Context ctx, String vaultKey) {
@@ -103,91 +220,138 @@ public final class BiometricHelper {
         } catch (Exception ignored) {}
     }
 
-    public static void verifyUser(final Activity activity, String subtitle, final VerifyCallback cb) {
-        boolean hasBio = isSupported(activity);
-        boolean hasPin = isDeviceCredentialSupported(activity);
-        if (!hasBio && !hasPin) {
-            cb.onFallbackPassword();
+    /**
+     * Never blocks UI thread: checks BiometricManager asynchronously with timeout,
+     * uses valid API 30+ authenticators (BIOMETRIC_WEAK | DEVICE_CREDENTIAL — never combining STRONG+WEAK!),
+     * and falls back instantly to KeyguardManager PIN/pattern if IAuthService is hung!
+     */
+    public static void verifyUser(final Activity activity, final String subtitle, final VerifyCallback cb) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        if (!promptActive.compareAndSet(false, true)) return;
+
+        final boolean hasPin = isDeviceCredentialSupported(activity);
+        if (bioServiceHung) {
+            launchKeyguardOrFallback(activity, subtitle, hasPin, cb);
             return;
         }
-        if (Build.VERSION.SDK_INT >= 30) {
+        checkSupportedAsync(activity, new SupportCallback() {
+            @Override public void onResult(boolean hasBio) {
+                if (activity.isFinishing() || activity.isDestroyed()) {
+                    promptActive.set(false);
+                    return;
+                }
+                if (!hasBio && !hasPin) {
+                    promptActive.set(false);
+                    cb.onFallbackPassword();
+                    return;
+                }
+                // If vendor BiometricService hung during probe, use KeyguardManager directly (never touches IAuthService!).
+                if (bioServiceHung || !hasBio) {
+                    launchKeyguardOrFallback(activity, subtitle, hasPin, cb);
+                    return;
+                }
+                if (Build.VERSION.SDK_INT >= 30) {
+                    try {
+                        BiometricPrompt.Builder b = new BiometricPrompt.Builder(activity)
+                                .setTitle(activity.getString(R.string.label_uv_title))
+                                .setSubtitle(subtitle == null || subtitle.isEmpty()
+                                        ? activity.getString(R.string.label_uv_subtitle) : subtitle)
+                                // Valid AOSP API 30+ pair (NEVER combine BIOMETRIC_STRONG | BIOMETRIC_WEAK!)
+                                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK
+                                        | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+                        CancellationSignal sig = new CancellationSignal();
+                        activeSignal = sig;
+                        activeOwner = new WeakReference<Activity>(activity);
+                        b.build().authenticate(sig, activity.getMainExecutor(),
+                                new BiometricPrompt.AuthenticationCallback() {
+                                    @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                                        clearPromptState();
+                                        VaultSession.markUserVerified();
+                                        cb.onVerified();
+                                    }
+                                    @Override public void onAuthenticationError(int errCode, CharSequence errString) {
+                                        clearPromptState();
+                                        if (errCode == BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL
+                                                || errCode == BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE
+                                                || errCode == BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS) {
+                                            cb.onFallbackPassword();
+                                        } else {
+                                            cb.onError(String.valueOf(errString));
+                                        }
+                                    }
+                                });
+                        return;
+                    } catch (Throwable e) {
+                        launchKeyguardOrFallback(activity, subtitle, hasPin, cb);
+                        return;
+                    }
+                }
+                if (Build.VERSION.SDK_INT == 29) {
+                    try {
+                        BiometricPrompt prompt = new BiometricPrompt.Builder(activity)
+                                .setTitle(activity.getString(R.string.label_uv_title))
+                                .setSubtitle(subtitle == null || subtitle.isEmpty()
+                                        ? activity.getString(R.string.label_uv_subtitle) : subtitle)
+                                .setDeviceCredentialAllowed(true)
+                                .build();
+                        CancellationSignal sig = new CancellationSignal();
+                        activeSignal = sig;
+                        activeOwner = new WeakReference<Activity>(activity);
+                        prompt.authenticate(sig, activity.getMainExecutor(),
+                                new BiometricPrompt.AuthenticationCallback() {
+                                    @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                                        clearPromptState();
+                                        VaultSession.markUserVerified();
+                                        cb.onVerified();
+                                    }
+                                    @Override public void onAuthenticationError(int errCode, CharSequence errString) {
+                                        clearPromptState();
+                                        cb.onError(String.valueOf(errString));
+                                    }
+                                });
+                        return;
+                    } catch (Throwable e) {
+                        launchKeyguardOrFallback(activity, subtitle, hasPin, cb);
+                        return;
+                    }
+                }
+                launchKeyguardOrFallback(activity, subtitle, hasPin, cb);
+            }
+        });
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void launchKeyguardOrFallback(Activity activity, String subtitle, boolean hasPin, VerifyCallback cb) {
+        if (hasPin) {
             try {
-                BiometricPrompt.Builder b = new BiometricPrompt.Builder(activity)
-                        .setTitle(activity.getString(R.string.label_uv_title))
-                        .setSubtitle(subtitle == null || subtitle.isEmpty()
-                                ? activity.getString(R.string.label_uv_subtitle) : subtitle)
-                        .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG
-                                | BiometricManager.Authenticators.BIOMETRIC_WEAK
-                                | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
-                b.build().authenticate(new CancellationSignal(), activity.getMainExecutor(),
-                        new BiometricPrompt.AuthenticationCallback() {
-                            @Override
-                            public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
-                                VaultSession.markUserVerified();
-                                cb.onVerified();
-                            }
-                            @Override
-                            public void onAuthenticationError(int errCode, CharSequence errString) {
-                                if (errCode == BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL
-                                        || errCode == BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE
-                                        || errCode == BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS) {
-                                    cb.onFallbackPassword();
-                                } else {
-                                    cb.onError(String.valueOf(errString));
-                                }
-                            }
-                        });
-                return;
-            } catch (Throwable e) {
-                cb.onFallbackPassword();
-                return;
-            }
+                KeyguardManager km = (KeyguardManager) activity.getSystemService(Context.KEYGUARD_SERVICE);
+                Intent i = km != null ? km.createConfirmDeviceCredentialIntent(
+                        activity.getString(R.string.label_uv_title),
+                        subtitle == null ? activity.getString(R.string.label_uv_subtitle) : subtitle) : null;
+                if (i != null) {
+                    activeOwner = new WeakReference<Activity>(activity);
+                    activeSignal = null;
+                    pendingLegacyVerify = cb;
+                    activity.startActivityForResult(i, REQ_CONFIRM_DEVICE_CRED);
+                    return;
+                }
+            } catch (Throwable ignored) {}
         }
-        if (Build.VERSION.SDK_INT == 29) {
-            try {
-                BiometricPrompt prompt = new BiometricPrompt.Builder(activity)
-                        .setTitle(activity.getString(R.string.label_uv_title))
-                        .setSubtitle(subtitle == null || subtitle.isEmpty()
-                                ? activity.getString(R.string.label_uv_subtitle) : subtitle)
-                        .setDeviceCredentialAllowed(true)
-                        .build();
-                prompt.authenticate(new CancellationSignal(), activity.getMainExecutor(),
-                        new BiometricPrompt.AuthenticationCallback() {
-                            @Override
-                            public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
-                                VaultSession.markUserVerified();
-                                cb.onVerified();
-                            }
-                            @Override
-                            public void onAuthenticationError(int errCode, CharSequence errString) {
-                                cb.onError(String.valueOf(errString));
-                            }
-                        });
-                return;
-            } catch (Throwable e) {
-                cb.onFallbackPassword();
-                return;
-            }
-        }
-        // API 23-28 Keyguard fallback
-        try {
-            KeyguardManager km = (KeyguardManager) activity.getSystemService(Context.KEYGUARD_SERVICE);
-            Intent i = km != null ? km.createConfirmDeviceCredentialIntent(
-                    activity.getString(R.string.label_uv_title),
-                    subtitle == null ? activity.getString(R.string.label_uv_subtitle) : subtitle) : null;
-            if (i != null) {
-                pendingLegacyVerify = cb;
-                activity.startActivityForResult(i, REQ_CONFIRM_DEVICE_CRED);
-                return;
-            }
-        } catch (Throwable ignored) {}
+        clearPromptState();
         cb.onFallbackPassword();
+    }
+
+    private static void clearPromptState() {
+        activeSignal = null;
+        activeOwner = null;
+        pendingLegacyVerify = null;
+        promptActive.set(false);
     }
 
     public static boolean handleLegacyVerifyResult(int reqCode, int resCode) {
         if (reqCode != REQ_CONFIRM_DEVICE_CRED) return false;
         VerifyCallback cb = pendingLegacyVerify;
-        pendingLegacyVerify = null;
+        clearPromptState();
         if (cb == null) return true;
         if (resCode == Activity.RESULT_OK) {
             VaultSession.markUserVerified();
@@ -198,15 +362,15 @@ public final class BiometricHelper {
         return true;
     }
 
-    public static void enrollAndSave(Activity activity, String vaultKey, byte[] passwordUtf8, Callback cb) {
-        enrollAndSaveBundle(activity, vaultKey, passwordUtf8, null, cb);
-    }
-
     public static void enrollAndSaveBundle(final Activity activity, final String vaultKey,
                                            final byte[] passwordUtf8, final byte[] keyfile32,
                                            final Callback cb) {
-        if (Build.VERSION.SDK_INT < 28) {
+        if (Build.VERSION.SDK_INT < 28 || bioServiceHung) {
             cb.onError(activity.getString(R.string.label_bio_unavailable));
+            return;
+        }
+        if (!promptActive.compareAndSet(false, true)) {
+            cb.onError("Canceled");
             return;
         }
         try {
@@ -241,8 +405,8 @@ public final class BiometricHelper {
             final byte[] kfCopy = keyfile32 != null ? java.util.Arrays.copyOf(keyfile32, keyfile32.length) : null;
 
             showCryptoPrompt(activity, cipher, new BiometricPrompt.AuthenticationCallback() {
-                @Override
-                public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                    promptActive.set(false);
                     try {
                         JSONObject payload = new JSONObject();
                         payload.put("pw", Bytes.toBase64(pwCopy));
@@ -263,28 +427,31 @@ public final class BiometricHelper {
                         cb.onError(e.getMessage());
                     }
                 }
-                @Override
-                public void onAuthenticationError(int errCode, CharSequence errString) {
+                @Override public void onAuthenticationError(int errCode, CharSequence errString) {
+                    promptActive.set(false);
                     Bytes.wipe(pwCopy);
                     Bytes.wipe(kfCopy);
                     cb.onError(String.valueOf(errString));
                 }
             });
         } catch (Exception e) {
+            promptActive.set(false);
             cb.onError(e.getMessage());
         }
     }
 
     public static void unlockBundle(final Activity activity, final String vaultKey, final UnlockBundleCallback cb) {
-        if (Build.VERSION.SDK_INT < 28) {
+        if (Build.VERSION.SDK_INT < 28 || bioServiceHung) {
             cb.onError(activity.getString(R.string.label_bio_unavailable));
             return;
         }
+        if (!promptActive.compareAndSet(false, true)) return;
         try {
             final String id = hashKey(vaultKey);
             SharedPreferences sp = activity.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             String packed = sp.getString(id, null);
             if (packed == null || !packed.contains(":")) {
+                promptActive.set(false);
                 cb.onError("No biometric key stored");
                 return;
             }
@@ -296,6 +463,7 @@ public final class BiometricHelper {
             ks.load(null);
             SecretKey key = (SecretKey) ks.getKey(ALIAS_PREFIX + id, null);
             if (key == null) {
+                promptActive.set(false);
                 clear(activity, vaultKey);
                 cb.onError("Keystore key invalidated");
                 return;
@@ -303,13 +471,12 @@ public final class BiometricHelper {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, iv));
             showCryptoPrompt(activity, cipher, new BiometricPrompt.AuthenticationCallback() {
-                @Override
-                public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                    promptActive.set(false);
                     try {
                         byte[] plain = result.getCryptoObject().getCipher().doFinal(ct);
                         String text = new String(plain, StandardCharsets.UTF_8);
                         Bytes.wipe(plain);
-                        // Backward compatible with v2.0.0 raw password bytes
                         if (text.startsWith("{") && text.contains("\"pw\"")) {
                             JSONObject obj = new JSONObject(text);
                             byte[] pw = Bytes.fromBase64(obj.optString("pw", ""));
@@ -323,12 +490,13 @@ public final class BiometricHelper {
                         cb.onError(e.getMessage());
                     }
                 }
-                @Override
-                public void onAuthenticationError(int errCode, CharSequence errString) {
+                @Override public void onAuthenticationError(int errCode, CharSequence errString) {
+                    promptActive.set(false);
                     cb.onError(String.valueOf(errString));
                 }
             });
         } catch (Exception e) {
+            promptActive.set(false);
             cb.onError(e.getMessage());
         }
     }
@@ -344,10 +512,15 @@ public final class BiometricHelper {
         } else {
             b.setNegativeButton(activity.getString(R.string.btn_cancel), activity.getMainExecutor(),
                     new DialogInterface.OnClickListener() {
-                        @Override public void onClick(DialogInterface d, int w) {}
+                        @Override public void onClick(DialogInterface d, int w) {
+                            promptActive.set(false);
+                        }
                     });
         }
-        b.build().authenticate(new BiometricPrompt.CryptoObject(cipher), new CancellationSignal(),
+        CancellationSignal sig = new CancellationSignal();
+        activeSignal = sig;
+        activeOwner = new WeakReference<Activity>(activity);
+        b.build().authenticate(new BiometricPrompt.CryptoObject(cipher), sig,
                 activity.getMainExecutor(), callback);
     }
 

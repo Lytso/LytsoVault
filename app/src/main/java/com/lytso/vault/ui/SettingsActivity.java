@@ -125,6 +125,7 @@ public final class SettingsActivity extends Activity {
                     cs.driveOAuth.handleRedirect(cfg.vaultId, cfg.driveClientId, data);
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
+                            if (!UiKit.isAlive(SettingsActivity.this)) return;
                             Toast.makeText(SettingsActivity.this, R.string.cs_drive_connected, Toast.LENGTH_SHORT).show();
                             showPanel(PANEL_CLOUD, false, false, false);
                         }
@@ -132,6 +133,7 @@ public final class SettingsActivity extends Activity {
                 } catch (final Exception e) {
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
+                            if (!UiKit.isAlive(SettingsActivity.this)) return;
                             Toast.makeText(SettingsActivity.this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
                         }
                     });
@@ -146,16 +148,19 @@ public final class SettingsActivity extends Activity {
         LinearLayout root = UiKit.vbox(this);
 
         LinearLayout bar = UiKit.hbox(this);
+        bar.setMinimumHeight(UiKit.dp(this, 58));
         bar.setPadding(UiKit.dp(this, 8), UiKit.dp(this, 10), UiKit.dp(this, 16), UiKit.dp(this, 10));
         VectorIconView back = new VectorIconView(this, VectorIconView.ICON_BACK, theme.text);
-        back.setPadding(UiKit.dp(this, 8), UiKit.dp(this, 8), UiKit.dp(this, 8), UiKit.dp(this, 8));
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(UiKit.dp(this, 40), UiKit.dp(this, 40));
-        bp.rightMargin = UiKit.dp(this, 4);
+        back.setPadding(UiKit.dp(this, 9), UiKit.dp(this, 9), UiKit.dp(this, 9), UiKit.dp(this, 9));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(UiKit.dp(this, 42), UiKit.dp(this, 42));
+        bp.rightMargin = UiKit.dp(this, 8);
         back.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { onBackPressed(); }
         });
         bar.addView(back, bp);
         titleTv = UiKit.text(this, getString(R.string.settings_title), 19, theme.text, true);
+        titleTv.setSingleLine(true);
+        titleTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         bar.addView(titleTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         root.addView(bar);
         root.addView(UiKit.divider(this, theme));
@@ -172,7 +177,14 @@ public final class SettingsActivity extends Activity {
         UiKit.attachRoot(this, outer, theme);
     }
 
+    private boolean isTransitioning = false;
+    private int transitionSeq = 0;
+    private android.view.View activeScrim;
+    private static final android.view.animation.Interpolator SLIDE_EASE =
+            new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f);
+
     private void navigateTo(int panel) {
+        if (isTransitioning || panel == currentPanel) return;
         showPanel(panel, true, false, true);
     }
 
@@ -198,22 +210,84 @@ public final class SettingsActivity extends Activity {
             case PANEL_ABOUT: titleTv.setText(R.string.set_about); break;
             default: titleTv.setText(R.string.settings_title); break;
         }
+        panelHost.setClipChildren(true);
+        panelHost.setClipToPadding(true);
+
+        // Cancel any in-flight animators cleanly and drop extra ghost views so rapid taps never stack panels!
+        for (int i = 0; i < panelHost.getChildCount(); i++) {
+            panelHost.getChildAt(i).animate().cancel();
+        }
+        if (activeScrim != null) {
+            panelHost.removeView(activeScrim);
+            activeScrim = null;
+        }
+        while (panelHost.getChildCount() > 1) {
+            panelHost.removeViewAt(0);
+        }
+
         final View next = buildPanel(panel);
+        next.setBackgroundColor(theme.bg);
         if (!animate || panelHost.getChildCount() == 0) {
+            isTransitioning = false;
             panelHost.removeAllViews();
             panelHost.addView(next, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             return;
         }
+
+        isTransitioning = true;
+        final int seq = ++transitionSeq;
         final View prev = panelHost.getChildAt(0);
         float width = panelHost.getWidth() > 0 ? panelHost.getWidth() : getResources().getDisplayMetrics().widthPixels;
-        next.setTranslationX(back ? -width * 0.35f : width);
-        panelHost.addView(next, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        next.animate().translationX(0f).setDuration(200).start();
-        prev.animate().translationX(back ? width : -width * 0.35f).setDuration(200).withEndAction(new Runnable() {
-            @Override public void run() { panelHost.removeView(prev); }
-        }).start();
+
+        final View scrim = new View(this);
+        scrim.setBackgroundColor(android.graphics.Color.BLACK);
+        activeScrim = scrim;
+
+        if (!back) {
+            // Forward: outgoing shifts subtly left & dims; incoming glides cleanly over top from right with elevation
+            scrim.setAlpha(0f);
+            panelHost.addView(scrim, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            next.setTranslationX(width);
+            next.setElevation(UiKit.dp(this, 8));
+            panelHost.addView(next, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            prev.animate().translationX(-width * 0.24f).setDuration(260).setInterpolator(SLIDE_EASE).withLayer().start();
+            scrim.animate().alpha(0.32f).setDuration(260).setInterpolator(SLIDE_EASE).start();
+            next.animate().translationX(0f).setDuration(260).setInterpolator(SLIDE_EASE).withLayer()
+                    .withEndAction(new Runnable() {
+                        @Override public void run() {
+                            next.setElevation(0f);
+                            panelHost.removeView(prev);
+                            panelHost.removeView(scrim);
+                            if (activeScrim == scrim) activeScrim = null;
+                            if (transitionSeq == seq) isTransitioning = false;
+                        }
+                    }).start();
+            panelHost.postDelayed(() -> { if (transitionSeq == seq) isTransitioning = false; }, 340L);
+        } else {
+            // Back: previous sits underneath shifted left & dimmed; current glides cleanly off right revealing it
+            next.setTranslationX(-width * 0.24f);
+            scrim.setAlpha(0.32f);
+            panelHost.addView(next, 0, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            panelHost.addView(scrim, 1, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            prev.setElevation(UiKit.dp(this, 8));
+            next.animate().translationX(0f).setDuration(240).setInterpolator(SLIDE_EASE).withLayer().start();
+            scrim.animate().alpha(0f).setDuration(240).setInterpolator(SLIDE_EASE).start();
+            prev.animate().translationX(width).setDuration(240).setInterpolator(SLIDE_EASE).withLayer()
+                    .withEndAction(new Runnable() {
+                        @Override public void run() {
+                            panelHost.removeView(prev);
+                            panelHost.removeView(scrim);
+                            if (activeScrim == scrim) activeScrim = null;
+                            if (transitionSeq == seq) isTransitioning = false;
+                        }
+                    }).start();
+            panelHost.postDelayed(() -> { if (transitionSeq == seq) isTransitioning = false; }, 320L);
+        }
     }
 
     private View buildPanel(int panel) {
@@ -285,7 +359,7 @@ public final class SettingsActivity extends Activity {
 
         body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_other)));
         body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_INFO,
-                getString(R.string.set_about), "LytsoVault v2.1.0", theme.textDim,
+                getString(R.string.set_about), "LytsoVault v2.1.1", theme.textDim,
                 v -> navigateTo(PANEL_ABOUT)));
     }
 
@@ -365,14 +439,14 @@ public final class SettingsActivity extends Activity {
                     i.addCategory(Intent.CATEGORY_OPENABLE);
                     i.setType("application/json");
                     i.putExtra(Intent.EXTRA_TITLE, "lytsovault-settings.json");
-                    startActivityForResult(i, REQ_EXPORT_PREFS);
+                    UiKit.safeStartForResult(this, i, REQ_EXPORT_PREFS, false);
                 }));
         body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_FOLDER, getString(R.string.pref_import_props), "",
                 theme.secondary, v -> {
                     Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                     i.addCategory(Intent.CATEGORY_OPENABLE);
                     i.setType("application/json");
-                    startActivityForResult(i, REQ_IMPORT_PREFS);
+                    UiKit.safeStartForResult(this, i, REQ_IMPORT_PREFS, false);
                 }));
     }
 
@@ -431,7 +505,7 @@ public final class SettingsActivity extends Activity {
                         try {
                             Intent i = new Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE);
                             i.setData(Uri.parse("package:" + getPackageName()));
-                            startActivity(i);
+                            UiKit.safeStart(this, i, false);
                         } catch (Throwable e) {
                             Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_SHORT).show();
                         }
@@ -457,7 +531,7 @@ public final class SettingsActivity extends Activity {
     private void buildKeyboardPanel(LinearLayout body) {
         body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_KEYBOARD,
                 getString(R.string.pref_kb_enable_sys), "", theme.accent, v -> {
-                    try { startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)); }
+                    try { UiKit.safeStart(this, new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS), false); }
                     catch (Throwable ignored) {}
                 }));
         body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_REFRESH,
@@ -629,14 +703,14 @@ public final class SettingsActivity extends Activity {
                     i.addCategory(Intent.CATEGORY_OPENABLE);
                     i.setType("application/octet-stream");
                     i.putExtra(Intent.EXTRA_TITLE, VaultSession.vaultLabel.isEmpty() ? "vault.kdbx" : VaultSession.vaultLabel);
-                    startActivityForResult(i, REQ_SAVE_AS);
+                    UiKit.safeStartForResult(this, i, REQ_SAVE_AS, false);
                 }));
         body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_MERGE, getString(R.string.menu_merge), "", theme.secondary,
                 v -> {
                     Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                     i.addCategory(Intent.CATEGORY_OPENABLE);
                     i.setType("*/*");
-                    startActivityForResult(i, REQ_MERGE);
+                    UiKit.safeStartForResult(this, i, REQ_MERGE, false);
                 }));
         body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_db_version),
                 "KDBX " + db.versionLabel() + (db.isKdbx4() ? "" : " (Tap to upgrade → 4.1)"), 0, v -> {
@@ -745,11 +819,12 @@ public final class SettingsActivity extends Activity {
                 try {
                     final KdbxDatabase.BenchmarkResult r = db.benchmarkKdf(1000L);
                     runOnUiThread(() -> {
+                        if (!UiKit.isAlive(SettingsActivity.this)) return;
                         overlay.hide();
                         String msg = db.kdfLabel() + " (" + r.elapsedMs + " ms probe)\n"
                                 + getString(R.string.label_kdf_rounds) + ": " + r.rounds
                                 + (r.memoryBytes > 0 ? "\nMemory: " + (r.memoryBytes / (1024 * 1024)) + " MiB\nParallelism: " + r.parallelism : "");
-                        UiKit.dialog(SettingsActivity.this, theme).setTitle(R.string.btn_kdf_benchmark)
+                        UiKit.safeShow(SettingsActivity.this, UiKit.dialog(SettingsActivity.this, theme).setTitle(R.string.btn_kdf_benchmark)
                                 .setMessage(msg)
                                 .setPositiveButton(R.string.btn_apply, (d, w) -> {
                                     db.setKdfRounds(r.rounds);
@@ -758,10 +833,11 @@ public final class SettingsActivity extends Activity {
                                         db.setKdfParallelism(r.parallelism);
                                     }
                                     saveDbAndRefresh();
-                                }).setNegativeButton(R.string.btn_cancel, null).show();
+                                }).setNegativeButton(R.string.btn_cancel, null));
                     });
                 } catch (final Exception e) {
                     runOnUiThread(() -> {
+                        if (!UiKit.isAlive(SettingsActivity.this)) return;
                         overlay.hide();
                         Toast.makeText(SettingsActivity.this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
                     });
@@ -785,7 +861,7 @@ public final class SettingsActivity extends Activity {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
             i.setType("*/*");
-            startActivityForResult(i, REQ_NEW_KEYFILE);
+            UiKit.safeStartForResult(this, i, REQ_NEW_KEYFILE, false);
         });
         body.addView(btnKf, UiKit.matchWrap(0, UiKit.dp(this, 12)));
 
@@ -851,12 +927,14 @@ public final class SettingsActivity extends Activity {
                 try {
                     VaultSession.saveActive(SettingsActivity.this);
                     runOnUiThread(() -> {
+                        if (!UiKit.isAlive(SettingsActivity.this)) return;
                         overlay.hide();
                         Toast.makeText(SettingsActivity.this, R.string.label_saved, Toast.LENGTH_SHORT).show();
                         refreshCurrentPanel();
                     });
                 } catch (final Exception e) {
                     runOnUiThread(() -> {
+                        if (!UiKit.isAlive(SettingsActivity.this)) return;
                         overlay.hide();
                         Toast.makeText(SettingsActivity.this,
                                 getString(R.string.label_save_failed, e.getMessage()), Toast.LENGTH_LONG).show();
@@ -885,11 +963,11 @@ public final class SettingsActivity extends Activity {
     // ---------- ABOUT ----------
     private void buildAboutPanel(LinearLayout body) {
         LinearLayout card = UiKit.card(this, theme, false);
-        card.addView(UiKit.text(this, "LytsoVault v2.1.0", 20, theme.text, true));
+        card.addView(UiKit.text(this, "LytsoVault v2.1.1", 20, theme.text, true));
         card.addView(UiKit.mono(this, "Pure Classic Native Android SDK • Zero Runtime Bloat", 11.5f, theme.accent, true),
-                UiKit.matchWrap(UiKit.dp(this, 4), UiKit.dp(this, 10)));
+                UiKit.matchWrap(UiKit.dp(this, 6), UiKit.dp(this, 12)));
         card.addView(UiKit.text(this, getString(R.string.about_body), 13.5f, theme.textDim, false));
-        body.addView(card);
+        body.addView(card, UiKit.matchWrap(0, UiKit.dp(this, 12)));
         body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_INFO, "GitHub",
                 "https://github.com/Lytso/LytsoVault", theme.accent, v -> {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Lytso/LytsoVault"))); }
@@ -935,7 +1013,7 @@ public final class SettingsActivity extends Activity {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
             i.setType("*/*");
-            startActivityForResult(i, REQ_IMPORT_KDBX);
+            UiKit.safeStartForResult(this, i, REQ_IMPORT_KDBX, false);
         });
         actions.addView(btnSync, a1);
         actions.addView(btnImp, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -1046,6 +1124,7 @@ public final class SettingsActivity extends Activity {
             byte[] kf = VaultSession.keyfileCopy();
             final SyncModels.SyncOutcome out = cs.syncVault(cfg.vaultId, pw, kf);
             runOnUiThread(() -> {
+                if (!UiKit.isAlive(SettingsActivity.this)) return;
                 overlay.hide();
                 Toast.makeText(this, formatOutcome(out), Toast.LENGTH_LONG).show();
                 refreshCurrentPanel();
@@ -1059,6 +1138,7 @@ public final class SettingsActivity extends Activity {
         new Thread(() -> {
             final SyncModels.VersioningStatus st = cs.buildProvider(cfg).checkVersioning();
             runOnUiThread(() -> {
+                if (!UiKit.isAlive(SettingsActivity.this)) return;
                 if (st == SyncModels.VersioningStatus.ENABLED) lastVersioningMsg = getString(R.string.cs_ver_on);
                 else if (st == SyncModels.VersioningStatus.DISABLED_OR_SUSPENDED) lastVersioningMsg = getString(R.string.cs_ver_off);
                 else lastVersioningMsg = getString(R.string.cs_ver_unknown);
@@ -1068,18 +1148,19 @@ public final class SettingsActivity extends Activity {
     }
 
     private void confirmReupload(final SyncModels.VaultSyncConfig cfg) {
-        UiKit.dialog(this, theme).setMessage(R.string.cs_reupload_confirm)
+        UiKit.safeShow(this, UiKit.dialog(this, theme).setMessage(R.string.cs_reupload_confirm)
                 .setPositiveButton(R.string.btn_reupload, (d, w) -> {
                     overlay.show(getString(R.string.cs_state_syncing), "");
                     new Thread(() -> {
                         final SyncModels.SyncOutcome out = cs.reupload(cfg.vaultId);
                         runOnUiThread(() -> {
+                            if (!UiKit.isAlive(SettingsActivity.this)) return;
                             overlay.hide();
                             Toast.makeText(this, formatOutcome(out), Toast.LENGTH_LONG).show();
                             refreshCurrentPanel();
                         });
                     }).start();
-                }).setNegativeButton(R.string.btn_cancel, null).show();
+                }).setNegativeButton(R.string.btn_cancel, null));
     }
 
     private void showSnapshots(final SyncModels.VaultSyncConfig cfg) {
@@ -1110,8 +1191,7 @@ public final class SettingsActivity extends Activity {
         UiKit.dialog(this, theme).setTitle(R.string.set_conflicts).setItems(labels, (d, w) -> {
             Intent i = new Intent(this, UnlockActivity.class);
             i.setData(Uri.fromFile(conflicts[w]));
-            startActivity(i);
-            UiKit.slideForward(this);
+            UiKit.safeStart(this, i, true);
         }).show();
     }
 
@@ -1125,16 +1205,20 @@ public final class SettingsActivity extends Activity {
                 GoogleDriveProvider p = (GoogleDriveProvider) cs.buildProvider(cfg);
                 final List<GoogleDriveProvider.FolderItem> folders = p.listVisibleFolders();
                 runOnUiThread(() -> {
+                    if (!UiKit.isAlive(SettingsActivity.this)) return;
                     String[] names = new String[folders.size()];
                     for (int i = 0; i < folders.size(); i++) names[i] = folders.get(i).name;
-                    UiKit.dialog(this, theme).setTitle(R.string.btn_drive_folder).setItems(names, (d, w) -> {
+                    UiKit.safeShow(SettingsActivity.this, UiKit.dialog(this, theme).setTitle(R.string.btn_drive_folder).setItems(names, (d, w) -> {
                         cfg.driveFolderId = folders.get(w).id;
                         cs.configStore.updateConfig(cfg);
                         refreshCurrentPanel();
-                    }).show();
+                    }));
                 });
             } catch (final Exception e) {
-                runOnUiThread(() -> Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show());
+                runOnUiThread(() -> {
+                    if (!UiKit.isAlive(SettingsActivity.this)) return;
+                    Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
+                });
             }
         }).start();
     }
@@ -1150,11 +1234,15 @@ public final class SettingsActivity extends Activity {
                 try {
                     final File f = cs.importVault(uri, cfg);
                     runOnUiThread(() -> {
+                        if (!UiKit.isAlive(SettingsActivity.this)) return;
                         Toast.makeText(this, getString(R.string.cs_imported, f.getName()), Toast.LENGTH_LONG).show();
                         refreshCurrentPanel();
                     });
                 } catch (final Exception e) {
-                    runOnUiThread(() -> Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show());
+                    runOnUiThread(() -> {
+                        if (!UiKit.isAlive(SettingsActivity.this)) return;
+                        Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
+                    });
                 }
             }).start();
         } else if (reqCode == REQ_EXPORT_PREFS) {
@@ -1169,12 +1257,26 @@ public final class SettingsActivity extends Activity {
                 }
             } catch (Exception e) { Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show(); }
         } else if (reqCode == REQ_IMPORT_PREFS) {
-            try {
-                byte[] b = VaultSession.readUri(this, uri);
-                int n = AppPrefs.importJson(this, new String(b, StandardCharsets.UTF_8));
-                Toast.makeText(this, getString(R.string.pref_imported_count, n), Toast.LENGTH_SHORT).show();
-                recreateWithPanel(PANEL_APP);
-            } catch (Exception e) { Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show(); }
+            overlay.show(getString(R.string.pref_import_props), "");
+            new Thread(() -> {
+                try {
+                    byte[] b = VaultSession.readUri(this, uri);
+                    if (b.length > 512 * 1024) throw new IllegalArgumentException("Settings file too large (>512 KB)");
+                    final int n = AppPrefs.importJson(this, new String(b, StandardCharsets.UTF_8));
+                    runOnUiThread(() -> {
+                        if (!UiKit.isAlive(SettingsActivity.this)) return;
+                        overlay.hide();
+                        Toast.makeText(this, getString(R.string.pref_imported_count, n), Toast.LENGTH_SHORT).show();
+                        recreateWithPanel(PANEL_APP);
+                    });
+                } catch (final Exception e) {
+                    runOnUiThread(() -> {
+                        if (!UiKit.isAlive(SettingsActivity.this)) return;
+                        overlay.hide();
+                        Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
+                    });
+                }
+            }).start();
         } else if (reqCode == REQ_SAVE_AS) {
             overlay.show(getString(R.string.label_saving), "");
             new Thread(() -> {
@@ -1185,12 +1287,14 @@ public final class SettingsActivity extends Activity {
                     if (sl >= 0) name = name.substring(sl + 1);
                     VaultSession.saveAs(this, uri, name);
                     runOnUiThread(() -> {
+                        if (!UiKit.isAlive(SettingsActivity.this)) return;
                         overlay.hide();
                         Toast.makeText(this, R.string.label_saved, Toast.LENGTH_SHORT).show();
                         refreshCurrentPanel();
                     });
                 } catch (final Exception e) {
                     runOnUiThread(() -> {
+                        if (!UiKit.isAlive(SettingsActivity.this)) return;
                         overlay.hide();
                         Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
                     });
@@ -1206,15 +1310,18 @@ public final class SettingsActivity extends Activity {
                         KdbxDatabase other = KdbxCodec.read(raw, pwB, null);
                         Bytes.wipe(raw);
                         Bytes.wipe(pwB);
+                        if (VaultSession.database == null) throw new IllegalStateException("Vault locked");
                         KdbxMerger.mergeInto(VaultSession.database, other);
                         VaultSession.database.dirty = true;
                         runOnUiThread(() -> {
+                            if (!UiKit.isAlive(SettingsActivity.this)) return;
                             overlay.hide();
                             Toast.makeText(this, R.string.label_merged_ok, Toast.LENGTH_SHORT).show();
                             saveDbAndRefresh();
                         });
                     } catch (final Exception e) {
                         runOnUiThread(() -> {
+                            if (!UiKit.isAlive(SettingsActivity.this)) return;
                             overlay.hide();
                             Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
                         });
@@ -1222,11 +1329,24 @@ public final class SettingsActivity extends Activity {
                 }).start();
             });
         } else if (reqCode == REQ_NEW_KEYFILE) {
-            try {
-                pendingNewKeyfile = KeyfileParser.parse(VaultSession.readUri(this, uri));
-                Toast.makeText(this, getString(R.string.label_keyfile_selected, uri.getLastPathSegment()), Toast.LENGTH_SHORT).show();
-                refreshCurrentPanel();
-            } catch (Exception e) { Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_SHORT).show(); }
+            new Thread(() -> {
+                try {
+                    byte[] kb = VaultSession.readUri(this, uri);
+                    if (kb.length > 256 * 1024) throw new IllegalArgumentException("Keyfile too large (>256 KB)");
+                    final byte[] parsed = KeyfileParser.parse(kb);
+                    runOnUiThread(() -> {
+                        if (!UiKit.isAlive(SettingsActivity.this)) return;
+                        pendingNewKeyfile = parsed;
+                        Toast.makeText(this, getString(R.string.label_keyfile_selected, uri.getLastPathSegment()), Toast.LENGTH_SHORT).show();
+                        refreshCurrentPanel();
+                    });
+                } catch (final Exception e) {
+                    runOnUiThread(() -> {
+                        if (!UiKit.isAlive(SettingsActivity.this)) return;
+                        Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_SHORT).show();
+                    });
+                }
+            }).start();
         }
     }
 
@@ -1265,6 +1385,7 @@ public final class SettingsActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (isTransitioning) return;
         if (!panelStack.isEmpty()) {
             int prev = panelStack.remove(panelStack.size() - 1);
             showPanel(prev, true, true, false);

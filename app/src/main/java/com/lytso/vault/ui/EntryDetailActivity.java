@@ -93,6 +93,13 @@ public final class EntryDetailActivity extends Activity {
         handler.removeCallbacks(tick);
     }
 
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacks(tick);
+        BiometricHelper.onActivityDestroyed(this);
+        super.onDestroy();
+    }
+
     private void buildUi() {
         handler.removeCallbacks(tick);
         theme = VaultTheme.apply(this);
@@ -112,23 +119,23 @@ public final class EntryDetailActivity extends Activity {
                     }
                 }));
         if (!VaultSession.readOnly) {
-            actions.addView(UiKit.iconButton(this, VectorIconView.ICON_EDIT, theme.accent, 34,
+            actions.addView(UiKit.iconButton(this, VectorIconView.ICON_EDIT, theme.accent, 38,
                     new View.OnClickListener() {
                         @Override public void onClick(View v) {
+                            if (!UiKit.allowNav()) return;
                             UserVerificationDialog.ensureVerified(EntryDetailActivity.this, theme,
                                     getString(R.string.label_uv_edit), new UserVerificationDialog.Callback() {
                                         @Override public void onVerified() {
                                             Intent i = new Intent(EntryDetailActivity.this, EntryEditActivity.class);
                                             i.putExtra(EntryEditActivity.EXTRA_ENTRY_UUID, entryUuid);
-                                            startActivity(i);
-                                            UiKit.slideForward(EntryDetailActivity.this);
+                                            UiKit.launchNow(EntryDetailActivity.this, i, true);
                                         }
                                     });
                         }
                     }));
-            actions.addView(UiKit.iconButton(this, VectorIconView.ICON_MORE, theme.textDim, 34,
+            actions.addView(UiKit.iconButton(this, VectorIconView.ICON_MORE, theme.textDim, 38,
                     new View.OnClickListener() {
-                        @Override public void onClick(View v) { showActionsMenu(db, entry); }
+                        @Override public void onClick(View v) { if (UiKit.allowNav()) showActionsMenu(db, entry); }
                     }));
         }
 
@@ -219,7 +226,7 @@ public final class EntryDetailActivity extends Activity {
         pwCard.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiKit.dp(this, 6)));
         pwCard.addView(UiKit.mono(this, getString(R.string.label_entropy, bits), 10f, theme.textDim, false),
                 UiKit.matchWrap(UiKit.dp(this, 4), 0));
-        body.addView(pwCard, UiKit.matchWrap(0, UiKit.dp(this, 10)));
+        body.addView(pwCard, UiKit.matchWrap(0, UiKit.dp(this, 12)));
 
         // Live OTP card (TOTP / HOTP / Steam) + quick Setup/Edit button
         activeTotp = Totp.parseFromEntry(entry);
@@ -366,8 +373,9 @@ public final class EntryDetailActivity extends Activity {
             getString(R.string.btn_delete),
             getString(R.string.btn_delete_forever)
         };
-        UiKit.dialog(this, theme).setItems(opts, new DialogInterface.OnClickListener() {
+        UiKit.safeShow(this, UiKit.dialog(this, theme).setItems(opts, new DialogInterface.OnClickListener() {
             @Override public void onClick(DialogInterface d, int w) {
+                if (VaultSession.database == null) return;
                 if (w == 0) openOtpDialog(db, entry);
                 else if (w == 1) {
                     XmlNode dup = db.duplicateEntry(entry);
@@ -382,7 +390,7 @@ public final class EntryDetailActivity extends Activity {
                 } else if (w == 3) confirmDelete(db, entry, false);
                 else confirmDelete(db, entry, true);
             }
-        }).show();
+        }));
     }
 
     private void openOtpDialog(final KdbxDatabase db, final XmlNode entry) {
@@ -415,38 +423,38 @@ public final class EntryDetailActivity extends Activity {
         String[] opts = isImg
                 ? new String[]{getString(R.string.btn_view_image), getString(R.string.btn_export), getString(R.string.btn_delete)}
                 : new String[]{getString(R.string.btn_export), getString(R.string.btn_delete)};
-        UiKit.dialog(this, theme).setTitle(key).setItems(opts, new DialogInterface.OnClickListener() {
+        UiKit.safeShow(this, UiKit.dialog(this, theme).setTitle(key).setItems(opts, new DialogInterface.OnClickListener() {
             @Override public void onClick(DialogInterface d, int w) {
+                if (VaultSession.database == null) return;
                 if (isImg && w == 0) {
                     Intent i = new Intent(EntryDetailActivity.this, ImageViewerActivity.class);
                     i.putExtra(ImageViewerActivity.EXTRA_ENTRY_UUID, entryUuid);
                     i.putExtra(ImageViewerActivity.EXTRA_ATTACHMENT, key);
-                    startActivity(i);
-                    UiKit.slideForward(EntryDetailActivity.this);
+                    UiKit.launchNow(EntryDetailActivity.this, i, true);
                 } else if ((isImg && w == 1) || (!isImg && w == 0)) {
                     pendingExportAtt = key;
                     Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                     i.addCategory(Intent.CATEGORY_OPENABLE);
                     i.setType("*/*");
                     i.putExtra(Intent.EXTRA_TITLE, key);
-                    startActivityForResult(i, REQ_EXPORT_ATT);
+                    UiKit.launchForResultNow(EntryDetailActivity.this, i, REQ_EXPORT_ATT, false);
                 } else if (!VaultSession.readOnly) {
                     db.removeAttachment(entry, key);
                     autoSaveQuiet();
                     buildUi();
                 }
             }
-        }).show();
+        }));
     }
 
     private void showHistoryOptions(final KdbxDatabase db, final XmlNode entry, final XmlNode snap) {
         String info = getString(R.string.label_username) + ": " + KdbxDatabase.getEntryString(snap, "UserName")
                 + "\n" + getString(R.string.label_url) + ": " + KdbxDatabase.getEntryString(snap, "URL");
-        UiKit.dialog(this, theme).setTitle(KdbxDatabase.getEntryString(snap, "Title"))
+        UiKit.safeShow(this, UiKit.dialog(this, theme).setTitle(KdbxDatabase.getEntryString(snap, "Title"))
                 .setMessage(info)
                 .setPositiveButton(R.string.btn_restore, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
-                        if (VaultSession.readOnly) return;
+                        if (VaultSession.readOnly || VaultSession.database == null) return;
                         db.pushHistory(entry);
                         XmlNode hist = entry.child("History");
                         entry.children.clear();
@@ -460,12 +468,12 @@ public final class EntryDetailActivity extends Activity {
                 })
                 .setNeutralButton(R.string.btn_delete, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
-                        if (VaultSession.readOnly) return;
+                        if (VaultSession.readOnly || VaultSession.database == null) return;
                         db.deleteHistoryItem(entry, snap);
                         buildUi();
                     }
                 })
-                .setNegativeButton(R.string.btn_cancel, null).show();
+                .setNegativeButton(R.string.btn_cancel, null));
     }
 
     private View fieldCard(final String label, final String value, final boolean masked,
@@ -510,25 +518,26 @@ public final class EntryDetailActivity extends Activity {
                 }
             }
         }));
-        card.addView(row, UiKit.matchWrap(UiKit.dp(this, 4), 0));
+        card.addView(row, UiKit.matchWrap(UiKit.dp(this, 6), 0));
         if (onTap != null) card.setOnClickListener(onTap);
-        card.setLayoutParams(UiKit.matchWrap(0, UiKit.dp(this, 10)));
+        card.setLayoutParams(UiKit.matchWrap(0, UiKit.dp(this, 12)));
         return card;
     }
 
     private void confirmDelete(final KdbxDatabase db, final XmlNode entry, final boolean permanent) {
         String title = KdbxDatabase.getEntryString(entry, "Title");
-        UiKit.dialog(this, theme)
+        UiKit.safeShow(this, UiKit.dialog(this, theme)
                 .setMessage(getString(R.string.label_delete_entry_confirm, title))
                 .setPositiveButton(R.string.btn_delete, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
+                        if (VaultSession.database == null) return;
                         db.deleteEntry(entry, permanent);
                         autoSaveQuiet();
                         finish();
                         UiKit.slideBack(EntryDetailActivity.this);
                     }
                 })
-                .setNegativeButton(R.string.btn_cancel, null).show();
+                .setNegativeButton(R.string.btn_cancel, null));
     }
 
     private void autoSaveQuiet() {
@@ -545,20 +554,33 @@ public final class EntryDetailActivity extends Activity {
         super.onActivityResult(reqCode, resCode, data);
         if (BiometricHelper.handleLegacyVerifyResult(reqCode, resCode)) return;
         if (reqCode == REQ_EXPORT_ATT && resCode == RESULT_OK && data != null && data.getData() != null && pendingExportAtt != null) {
-            try {
-                XmlNode entry = VaultSession.database.findEntryByUuid(entryUuid);
-                byte[] bytes = VaultSession.database.getAttachmentBytes(entry, pendingExportAtt);
-                OutputStream os = getContentResolver().openOutputStream(data.getData(), "wt");
-                if (os != null && bytes != null) {
-                    os.write(bytes);
-                    os.flush();
-                    os.close();
-                    Toast.makeText(this, R.string.label_saved, Toast.LENGTH_SHORT).show();
-                }
-            } catch (Exception e) {
-                Toast.makeText(this, String.valueOf(e.getMessage()), Toast.LENGTH_SHORT).show();
-            }
+            final Uri dst = data.getData();
+            final String attName = pendingExportAtt;
             pendingExportAtt = null;
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        KdbxDatabase db = VaultSession.database;
+                        XmlNode entry = db != null ? db.findEntryByUuid(entryUuid) : null;
+                        byte[] bytes = entry != null ? db.getAttachmentBytes(entry, attName) : null;
+                        OutputStream os = getContentResolver().openOutputStream(dst, "wt");
+                        if (os != null && bytes != null) {
+                            os.write(bytes);
+                            os.flush();
+                            os.close();
+                            runOnUiThread(() -> {
+                                if (UiKit.isAlive(EntryDetailActivity.this))
+                                    Toast.makeText(EntryDetailActivity.this, R.string.label_saved, Toast.LENGTH_SHORT).show();
+                            });
+                        }
+                    } catch (final Exception e) {
+                        runOnUiThread(() -> {
+                            if (UiKit.isAlive(EntryDetailActivity.this))
+                                Toast.makeText(EntryDetailActivity.this, String.valueOf(e.getMessage()), Toast.LENGTH_SHORT).show();
+                        });
+                    }
+                }
+            }).start();
         }
     }
 

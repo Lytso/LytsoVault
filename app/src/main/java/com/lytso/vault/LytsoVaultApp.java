@@ -15,10 +15,30 @@ import com.lytso.vault.core.AppPrefs;
 import com.lytso.vault.core.ClipboardGuard;
 import com.lytso.vault.core.VaultSession;
 
+import java.io.File;
+import java.io.FileWriter;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+
 public final class LytsoVaultApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            @Override public void uncaughtException(Thread t, Throwable e) {
+                try {
+                    StringWriter sw = new StringWriter();
+                    e.printStackTrace(new PrintWriter(sw));
+                    File log = new File(getFilesDir(), "last_crash.txt");
+                    FileWriter fw = new FileWriter(log, false);
+                    fw.write(sw.toString());
+                    fw.close();
+                } catch (Throwable ignored) {}
+                if (prev != null) prev.uncaughtException(t, e);
+            }
+        });
+
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         BroadcastReceiver screenOff = new BroadcastReceiver() {
             @Override

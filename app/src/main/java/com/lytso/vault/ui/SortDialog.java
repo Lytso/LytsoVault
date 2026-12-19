@@ -26,10 +26,11 @@ public final class SortDialog {
 
     public static void show(final Activity activity, VaultTheme theme,
                             final KdbxDatabase.SortOptions current, final Callback cb) {
+        if (!UiKit.isAlive(activity) || !UiKit.allowDialog()) return;
         ScrollView scroll = new ScrollView(activity);
         LinearLayout body = UiKit.vbox(activity);
-        int p = UiKit.dp(activity, 18);
-        body.setPadding(p, UiKit.dp(activity, 8), p, p);
+        int p = UiKit.dp(activity, 20);
+        body.setPadding(p, UiKit.dp(activity, 12), p, p);
 
         final RadioGroup rg = new RadioGroup(activity);
         final KdbxDatabase.SortMode[] modes = KdbxDatabase.SortMode.values();
@@ -47,6 +48,7 @@ public final class SortDialog {
             rb.setId(100 + i);
             rb.setText(labels[i]);
             rb.setTextColor(theme.text);
+            rb.setMinHeight(UiKit.dp(activity, 44));
             rg.addView(rb);
             if (modes[i] == current.mode) rg.check(100 + i);
         }
@@ -55,23 +57,26 @@ public final class SortDialog {
         final CheckBox cbAsc = new CheckBox(activity);
         cbAsc.setText(R.string.sort_ascending);
         cbAsc.setTextColor(theme.text);
+        cbAsc.setMinHeight(UiKit.dp(activity, 44));
         cbAsc.setChecked(current.ascending);
         body.addView(cbAsc);
 
         final CheckBox cbGroups = new CheckBox(activity);
         cbGroups.setText(R.string.sort_groups_before);
         cbGroups.setTextColor(theme.text);
+        cbGroups.setMinHeight(UiKit.dp(activity, 44));
         cbGroups.setChecked(current.groupsBefore);
         body.addView(cbGroups);
 
         final CheckBox cbRb = new CheckBox(activity);
         cbRb.setText(R.string.sort_recycle_bottom);
         cbRb.setTextColor(theme.text);
+        cbRb.setMinHeight(UiKit.dp(activity, 44));
         cbRb.setChecked(current.recycleBinBottom);
         body.addView(cbRb);
 
         scroll.addView(body);
-        UiKit.dialog(activity, theme)
+        UiKit.safeShow(activity, UiKit.dialog(activity, theme)
                 .setTitle(R.string.title_sort)
                 .setView(scroll)
                 .setPositiveButton(R.string.btn_save, new DialogInterface.OnClickListener() {
@@ -86,7 +91,6 @@ public final class SortDialog {
                         cb.onSortChanged(next);
                     }
                 })
-                .setNegativeButton(R.string.btn_cancel, null)
-                .show();
+                .setNegativeButton(R.string.btn_cancel, null));
     }
 }

@@ -44,10 +44,11 @@ public final class SetOtpDialog {
     public static void show(final Activity activity, final VaultTheme theme,
                             final Totp existing, final String entryTitle, final String entryUser,
                             final Callback cb) {
+        if (!UiKit.isAlive(activity) || !UiKit.allowDialog()) return;
         ScrollView scroll = new ScrollView(activity);
         LinearLayout body = UiKit.vbox(activity);
-        int p = UiKit.dp(activity, 16);
-        body.setPadding(p, UiKit.dp(activity, 8), p, p);
+        int p = UiKit.dp(activity, 20);
+        body.setPadding(p, UiKit.dp(activity, 12), p, p);
 
         // Live preview card
         LinearLayout prevCard = UiKit.card(activity, theme, false);
@@ -100,7 +101,8 @@ public final class SetOtpDialog {
         final CheckBox cbOfficial = new CheckBox(activity);
         cbOfficial.setText(R.string.otp_official_fields);
         cbOfficial.setTextColor(theme.textDim);
-        body.addView(cbOfficial);
+        cbOfficial.setMinHeight(UiKit.dp(activity, 44));
+        body.addView(cbOfficial, UiKit.matchWrap(UiKit.dp(activity, 6), 0));
 
         // Prefill existing
         if (existing != null) {
@@ -204,8 +206,9 @@ public final class SetOtpDialog {
         dlg.setOnDismissListener(new DialogInterface.OnDismissListener() {
             @Override public void onDismiss(DialogInterface d) { handler.removeCallbacks(tick); }
         });
-        dlg.show();
-        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+        if (!UiKit.safeShow(activity, dlg)) return;
+        android.widget.Button pos = dlg.getButton(AlertDialog.BUTTON_POSITIVE);
+        if (pos != null) pos.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Totp built = buildFromInputs(spType, spToken, spEnc, etSecret, spAlgo, etDigits, etPeriod, entryTitle, entryUser);
                 if (built == null) {
@@ -221,6 +224,7 @@ public final class SetOtpDialog {
 
     private static Spinner makeSpinner(Activity a, String[] items) {
         Spinner s = new Spinner(a);
+        s.setMinimumHeight(UiKit.dp(a, 44));
         ArrayAdapter<String> ad = new ArrayAdapter<String>(a, android.R.layout.simple_spinner_item, items);
         ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         s.setAdapter(ad);

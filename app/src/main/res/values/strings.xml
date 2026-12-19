@@ -306,7 +306,7 @@
     <string name="otp_digits">Digits</string>
     <string name="otp_period">Period (s)</string>
     <string name="otp_counter">HOTP Counter</string>
-    <string name="otp_official_fields">Save as KeePass2 TimeOtp/HmacOtp fields</string>
+    <string name="otp_official_fields">Save as standard TimeOtp/HmacOtp fields</string>
     <string name="otp_invalid_secret">Enter a valid OTP secret or otpauth:// URI</string>
     <string name="otp_not_configured">Not configured</string>
 
@@ -497,8 +497,8 @@
     <string name="pref_mk_force">Force key change (days)</string>
     <string name="pref_mk_force_once">Force change on next open</string>
 
-    <string name="about_body">LytsoVault v2.1.0
-Pure native Android SDK edition with complete KeePassDX feature parity — zero AndroidX, Material, Kotlin stdlib, OkHttp, Room, or BouncyCastle.
+    <string name="about_body">LytsoVault v2.1.1
+Pure native Android SDK password vault — zero AndroidX, Material, Kotlin stdlib, OkHttp, Room, or BouncyCastle.
 
 • KDBX 3.1 / 4.0 / 4.1 lossless engine
 • AES-256-CBC, ChaCha20, Twofish-256

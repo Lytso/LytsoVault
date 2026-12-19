@@ -88,17 +88,33 @@ public final class UnlockActivity extends Activity {
             File f = new File(vaultUri.getPath());
             if (CloudSyncManager.getInstance(this).findConfigForFile(f) != null) managedFile = f;
         }
-        buildUi();
-        if (!autoBioTried && AppPrefs.isBioAutoOpenPrompt(this)
-                && AppPrefs.isBioUnlockEnabled(this)
-                && BiometricHelper.isSupported(this)
-                && BiometricHelper.hasStored(this, vaultUri.toString())) {
-            autoBioTried = true;
-            triggerBiometricUnlock();
+        buildUi(false);
+        // Probe BiometricManager asynchronously (800ms timeout) so a stalled vendor HAL can NEVER freeze UnlockActivity!
+        if (AppPrefs.isBioUnlockEnabled(this) && BiometricHelper.hasStored(this, vaultUri.toString())) {
+            BiometricHelper.checkSupportedAsync(this, new BiometricHelper.SupportCallback() {
+                @Override public void onResult(boolean supported) {
+                    if (!UiKit.isAlive(UnlockActivity.this)) return;
+                    if (supported) {
+                        buildUi(true);
+                        if (!autoBioTried && AppPrefs.isBioAutoOpenPrompt(UnlockActivity.this)) {
+                            autoBioTried = true;
+                            triggerBiometricUnlock();
+                        }
+                    }
+                }
+            });
+        } else if (AppPrefs.isBioUnlockEnabled(this)) {
+            BiometricHelper.checkSupportedAsync(this, new BiometricHelper.SupportCallback() {
+                @Override public void onResult(boolean supported) {
+                    if (!UiKit.isAlive(UnlockActivity.this)) return;
+                    if (supported && cbBio != null) cbBio.setVisibility(View.VISIBLE);
+                }
+            });
         }
     }
 
-    private void buildUi() {
+    private void buildUi(boolean bioReady) {
+        String typedPw = etPw != null ? etPw.getText().toString() : "";
         theme = VaultTheme.apply(this);
         FrameLayout outer = new FrameLayout(this);
         LinearLayout root = UiKit.vbox(this);
@@ -107,26 +123,31 @@ public final class UnlockActivity extends Activity {
 
         ScrollView scroll = new ScrollView(this);
         LinearLayout body = UiKit.vbox(this);
-        body.setPadding(UiKit.dp(this, 20), UiKit.dp(this, 22), UiKit.dp(this, 20), UiKit.dp(this, 24));
+        body.setPadding(UiKit.dp(this, 20), UiKit.dp(this, 26), UiKit.dp(this, 20), UiKit.dp(this, 28));
 
         LinearLayout iconWrap = UiKit.hbox(this);
         iconWrap.setGravity(Gravity.CENTER);
         VectorIconView shield = new VectorIconView(this, VectorIconView.ICON_SHIELD, theme.accent);
         iconWrap.addView(shield, new LinearLayout.LayoutParams(UiKit.dp(this, 56), UiKit.dp(this, 56)));
-        body.addView(iconWrap, UiKit.matchWrap(0, UiKit.dp(this, 16)));
+        body.addView(iconWrap, UiKit.matchWrap(0, UiKit.dp(this, 20)));
 
         LinearLayout card = UiKit.card(this, theme, false);
-        card.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_password)));
+        card.addView(UiKit.mono(this, getString(R.string.label_password), 11, theme.accent, true),
+                UiKit.matchWrap(0, UiKit.dp(this, 8)));
 
         LinearLayout pwRow = UiKit.hbox(this);
         etPw = UiKit.input(this, theme, getString(R.string.hint_password), true);
-        etPw.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        etPw.setInputType(pwVisible
+                ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+                : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD));
+        if (!typedPw.isEmpty()) { etPw.setText(typedPw); etPw.setSelection(typedPw.length()); }
         pwRow.addView(etPw, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        final VectorIconView eyeIcon = new VectorIconView(this, VectorIconView.ICON_EYE, theme.textDim);
+        final VectorIconView eyeIcon = new VectorIconView(this,
+                pwVisible ? VectorIconView.ICON_EYE_OFF : VectorIconView.ICON_EYE, theme.textDim);
         FrameLayout eyeBox = new FrameLayout(this);
-        int pad = UiKit.dp(this, 9);
+        int pad = UiKit.dp(this, 10);
         eyeIcon.setPadding(pad, pad, pad, pad);
-        eyeBox.addView(eyeIcon, new FrameLayout.LayoutParams(UiKit.dp(this, 42), UiKit.dp(this, 42), Gravity.CENTER));
+        eyeBox.addView(eyeIcon, new FrameLayout.LayoutParams(UiKit.dp(this, 44), UiKit.dp(this, 44), Gravity.CENTER));
         eyeBox.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 pwVisible = !pwVisible;
@@ -137,14 +158,16 @@ public final class UnlockActivity extends Activity {
                 etPw.setSelection(etPw.getText().length());
             }
         });
-        pwRow.addView(eyeBox);
-        card.addView(pwRow, UiKit.matchWrap(0, UiKit.dp(this, 12)));
+        LinearLayout.LayoutParams eyeLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        eyeLp.leftMargin = UiKit.dp(this, 6);
+        pwRow.addView(eyeBox, eyeLp);
+        card.addView(pwRow, UiKit.matchWrap(0, UiKit.dp(this, 14)));
 
         tvKeyfile = UiKit.mono(this,
                 keyfile32 != null ? getString(R.string.label_keyfile_selected, Uri.parse(keyfileUriStr).getLastPathSegment())
                         : getString(R.string.label_no_keyfile),
                 11, keyfile32 != null ? theme.secondary : theme.textDim, false);
-        card.addView(tvKeyfile, UiKit.matchWrap(0, UiKit.dp(this, 6)));
+        card.addView(tvKeyfile, UiKit.matchWrap(0, UiKit.dp(this, 8)));
 
         LinearLayout kfRow = UiKit.hbox(this);
         Button btnKf = UiKit.secondaryBtn(this, theme, getString(R.string.btn_keyfile));
@@ -153,12 +176,12 @@ public final class UnlockActivity extends Activity {
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("*/*");
-                startActivityForResult(i, REQ_KEYFILE);
+                UiKit.safeStartForResult(UnlockActivity.this, i, REQ_KEYFILE, false);
             }
         });
         kfRow.addView(btnKf, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (keyfile32 != null) {
-            kfRow.addView(UiKit.iconButton(this, VectorIconView.ICON_CLOSE, theme.danger, 38, new View.OnClickListener() {
+            View clr = UiKit.iconButton(this, VectorIconView.ICON_CLOSE, theme.danger, 40, new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     Bytes.wipe(keyfile32);
                     keyfile32 = null;
@@ -166,45 +189,52 @@ public final class UnlockActivity extends Activity {
                     tvKeyfile.setText(R.string.label_no_keyfile);
                     tvKeyfile.setTextColor(theme.textDim);
                 }
-            }));
+            });
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cp.leftMargin = UiKit.dp(this, 6);
+            kfRow.addView(clr, cp);
         }
-        card.addView(kfRow, UiKit.matchWrap(0, UiKit.dp(this, 10)));
+        card.addView(kfRow, UiKit.matchWrap(0, UiKit.dp(this, 14)));
 
         cbReadOnly = new CheckBox(this);
         cbReadOnly.setText(R.string.label_open_readonly);
         cbReadOnly.setTextColor(theme.textDim);
+        cbReadOnly.setMinHeight(UiKit.dp(this, 42));
         cbReadOnly.setChecked(AppPrefs.isReadOnlyDefault(this));
         card.addView(cbReadOnly, UiKit.matchWrap(0, UiKit.dp(this, 4)));
 
-        if (AppPrefs.isBioUnlockEnabled(this) && BiometricHelper.isSupported(this)) {
-            cbBio = new CheckBox(this);
-            cbBio.setText(R.string.label_bio_enable_opt);
-            cbBio.setTextColor(theme.textDim);
-            cbBio.setChecked(BiometricHelper.hasStored(this, vaultUri.toString()));
-            card.addView(cbBio, UiKit.matchWrap(0, UiKit.dp(this, 10)));
-        }
+        cbBio = new CheckBox(this);
+        cbBio.setText(R.string.label_bio_enable_opt);
+        cbBio.setTextColor(theme.textDim);
+        cbBio.setMinHeight(UiKit.dp(this, 42));
+        cbBio.setChecked(BiometricHelper.hasStored(this, vaultUri.toString()));
+        cbBio.setVisibility((bioReady || BiometricHelper.isSupportedCached()) && AppPrefs.isBioUnlockEnabled(this)
+                ? View.VISIBLE : View.GONE);
+        card.addView(cbBio, UiKit.matchWrap(0, UiKit.dp(this, 14)));
 
         // Fixed button stack — loading NEVER shifts buttons around!
         btnUnlock = UiKit.primaryBtn(this, theme, getString(R.string.btn_unlock));
         btnUnlock.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
+                if (!UiKit.allowNav()) return;
                 String pwStr = etPw.getText().toString();
                 if (pwStr.isEmpty() && keyfile32 == null && !AppPrefs.isAllowNoPassword(UnlockActivity.this)) {
                     Toast.makeText(UnlockActivity.this, R.string.label_pw_empty_blocked, Toast.LENGTH_SHORT).show();
                     return;
                 }
-                attemptUnlock(Bytes.utf8(pwStr), keyfile32, cbBio != null && cbBio.isChecked());
+                attemptUnlock(Bytes.utf8(pwStr), keyfile32,
+                        cbBio != null && cbBio.getVisibility() == View.VISIBLE && cbBio.isChecked());
             }
         });
         card.addView(btnUnlock, UiKit.matchWrap(UiKit.dp(this, 4), 0));
 
-        if (AppPrefs.isBioUnlockEnabled(this) && BiometricHelper.isSupported(this)
+        if (bioReady && AppPrefs.isBioUnlockEnabled(this)
                 && BiometricHelper.hasStored(this, vaultUri.toString())) {
             Button btnBio = UiKit.secondaryBtn(this, theme, getString(R.string.btn_biometric));
             btnBio.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { triggerBiometricUnlock(); }
             });
-            card.addView(btnBio, UiKit.matchWrap(UiKit.dp(this, 8), 0));
+            card.addView(btnBio, UiKit.matchWrap(UiKit.dp(this, 10), 0));
         }
 
         body.addView(card, UiKit.matchWrap(0, 0));
@@ -264,10 +294,11 @@ public final class UnlockActivity extends Activity {
                     VaultSession.open(db, vaultUri, managedFile, vaultLabel, pwUtf8, kfBytes, ro, sha);
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
+                            if (!UiKit.isAlive(UnlockActivity.this)) return;
                             overlay.hide();
                             btnUnlock.setEnabled(true);
                             if (AppPrefs.isDeleteEnteredPassword(UnlockActivity.this)) etPw.setText("");
-                            if (enrollBio && BiometricHelper.isSupported(UnlockActivity.this)
+                            if (enrollBio && BiometricHelper.isSupportedCached()
                                     && !BiometricHelper.hasStored(UnlockActivity.this, vaultUri.toString())) {
                                 BiometricHelper.enrollAndSaveBundle(UnlockActivity.this, vaultUri.toString(),
                                         pwUtf8, kfBytes, new BiometricHelper.Callback() {
@@ -283,6 +314,7 @@ public final class UnlockActivity extends Activity {
                     Bytes.wipe(pwUtf8);
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
+                            if (!UiKit.isAlive(UnlockActivity.this)) return;
                             overlay.hide();
                             btnUnlock.setEnabled(true);
                             if (AppPrefs.isDeleteEnteredPassword(UnlockActivity.this)) etPw.setText("");
@@ -298,8 +330,7 @@ public final class UnlockActivity extends Activity {
 
     private void openVaultBrowser() {
         etPw.setText("");
-        startActivity(new Intent(this, VaultActivity.class));
-        UiKit.slideForward(this);
+        UiKit.launchNow(this, new Intent(this, VaultActivity.class), true);
         finish();
     }
 
@@ -352,6 +383,12 @@ public final class UnlockActivity extends Activity {
             } catch (Throwable ignored) {}
             loadKeyfileUri(data.getData(), true);
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        BiometricHelper.onActivityDestroyed(this);
+        super.onDestroy();
     }
 
     @Override

@@ -31,10 +31,11 @@ public final class DatabaseCreateDialog {
     private DatabaseCreateDialog() {}
 
     public static void show(final Activity activity, final VaultTheme theme, final Callback cb) {
+        if (!UiKit.isAlive(activity) || !UiKit.allowDialog()) return;
         ScrollView scroll = new ScrollView(activity);
         LinearLayout body = UiKit.vbox(activity);
-        int p = UiKit.dp(activity, 16);
-        body.setPadding(p, UiKit.dp(activity, 8), p, p);
+        int p = UiKit.dp(activity, 20);
+        body.setPadding(p, UiKit.dp(activity, 12), p, p);
 
         body.addView(UiKit.mono(activity, activity.getString(R.string.label_db_name), 10, theme.textDim, true));
         final EditText etName = UiKit.input(activity, theme, "MyVault", false);
@@ -103,8 +104,9 @@ public final class DatabaseCreateDialog {
                 .setPositiveButton(R.string.btn_create, null)
                 .setNegativeButton(R.string.btn_cancel, null)
                 .create();
-        dlg.show();
-        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+        if (!UiKit.safeShow(activity, dlg)) return;
+        android.widget.Button pos = dlg.getButton(AlertDialog.BUTTON_POSITIVE);
+        if (pos != null) pos.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 String name = etName.getText().toString().trim();
                 if (name.isEmpty()) name = "LytsoVault";
@@ -138,6 +140,7 @@ public final class DatabaseCreateDialog {
 
     private static Spinner spinner(Activity a, String[] items) {
         Spinner s = new Spinner(a);
+        s.setMinimumHeight(UiKit.dp(a, 44));
         ArrayAdapter<String> ad = new ArrayAdapter<String>(a, android.R.layout.simple_spinner_item, items);
         ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         s.setAdapter(ad);

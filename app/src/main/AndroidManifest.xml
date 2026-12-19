@@ -41,6 +41,7 @@
         <activity
             android:name=".ui.UnlockActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -64,11 +65,11 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".ui.VaultActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".ui.EntryDetailActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".ui.EntryEditActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".ui.GeneratorActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".ui.ImageViewerActivity" android:exported="false" />
+        <activity android:name=".ui.VaultActivity" android:exported="false" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.EntryDetailActivity" android:exported="false" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.EntryEditActivity" android:exported="false" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.GeneratorActivity" android:exported="false" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.ImageViewerActivity" android:exported="false" android:launchMode="singleTop" />
 
         <activity
             android:name=".ui.SettingsActivity"

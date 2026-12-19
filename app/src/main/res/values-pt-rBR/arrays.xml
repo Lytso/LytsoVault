@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="icon_names">
+        <item>Chave</item>
+        <item>Mundo</item>
+        <item>Alerta</item>
+        <item>Servidor</item>
+        <item>Área de transferência</item>
+        <item>Mensagem</item>
+        <item>Certificado</item>
+        <item>Bloco de notas</item>
+        <item>Rede</item>
+        <item>Identidade</item>
+        <item>Documento</item>
+        <item>Câmera</item>
+        <item>Wi-Fi</item>
+        <item>Cofre de chaves</item>
+        <item>Paleta</item>
+        <item>Scanner</item>
+        <item>Selo</item>
+        <item>Disco rígido</item>
+        <item>Mídia</item>
+        <item>E-Mail</item>
+        <item>Configurações</item>
+        <item>Concluído</item>
+        <item>Conversa</item>
+        <item>Monitor</item>
+        <item>Áudio</item>
+        <item>Arquivo</item>
+        <item>Escudo</item>
+        <item>Usuário</item>
+        <item>Alfinete</item>
+        <item>Cadeado</item>
+        <item>Terminal</item>
+        <item>Impressora</item>
+        <item>Imagem</item>
+        <item>Busca</item>
+        <item>Controles</item>
+        <item>Pacote</item>
+        <item>Compactado</item>
+        <item>Cartão de crédito</item>
+        <item>Banco</item>
+        <item>Relógio</item>
+        <item>Estudos</item>
+        <item>Jogos</item>
+        <item>Energia</item>
+        <item>Lixeira</item>
+        <item>Nota</item>
+        <item>Cancelar</item>
+        <item>Ajuda</item>
+        <item>Caixa</item>
+        <item>Pasta</item>
+        <item>Pasta aberta</item>
+        <item>Banco de dados</item>
+        <item>Destrancado</item>
+        <item>Atualizar</item>
+        <item>Modelo</item>
+        <item>Console</item>
+        <item>Histórico</item>
+        <item>Pasta favorita</item>
+        <item>Lista</item>
+        <item>Ferramentas</item>
+        <item>Construir</item>
+        <item>Casa</item>
+        <item>Estrela</item>
+        <item>Pinguim</item>
+        <item>Pasta cofre</item>
+        <item>Nós</item>
+        <item>Processador</item>
+        <item>Dinheiro</item>
+        <item>Cartão chave</item>
+        <item>Cofre</item>
+    </string-array>
+
+    <string-array name="category_names">
+        <item>Jogos</item>
+        <item>Filmes</item>
+        <item>Séries / TV</item>
+        <item>Música</item>
+        <item>Fones</item>
+        <item>Streaming</item>
+        <item>Cartões</item>
+        <item>Identidade</item>
+        <item>Compras</item>
+        <item>Cripto</item>
+        <item>Social</item>
+        <item>Viagem</item>
+        <item>Carro</item>
+        <item>Saúde</item>
+        <item>Livros</item>
+        <item>Comida</item>
+    </string-array>
+</resources>

@@ -11,8 +11,8 @@ android {
         applicationId = "com.lytso.vault"
         minSdk = 23
         targetSdk = 36
-        versionCode = 20201
-        versionName = "2.2.1"
+        versionCode = 20300
+        versionName = "2.3.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -69,18 +69,6 @@ android {
                 "proguard-rules.pro"
             )
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
-        }
-    }
-
-    flavorDimensions += "version"
-    productFlavors {
-        create("libre") {
-            dimension = "version"
-            applicationIdSuffix = ".libre"
-        }
-        create("free") {
-            dimension = "version"
-            applicationIdSuffix = ".free"
         }
     }
 

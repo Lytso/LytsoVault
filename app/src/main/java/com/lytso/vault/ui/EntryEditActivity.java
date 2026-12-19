@@ -3,8 +3,10 @@
  * Copyright 2019-2026 Jeremy Jamet / Kunzisoft (EntryEditFragment parity).
  * GPL-3.0-or-later — Part of LytsoVault.
  * Full entry editor with 100% isolated draft state:
- * nothing (attachments, custom icons, category icons, fields, OTP, tags, expiry)
- * mutates the live KdbxDatabase until Save is explicitly pressed!
+ * - True multiline Notes & custom fields (Enter inserts newline)
+ * - Device-clock expiry anchored to now (+1w / +1m / +1y shortcuts read live clock)
+ * - Unified reorderable fields persisted in Entry/CustomData (lytsovault.field_order)
+ * - Custom tag-with-3-dots action menu (ICON_TAG_MORE): Edit, Protect (locked when Trash armed), 2-stage Trash
  */
 package com.lytso.vault.ui;
 
@@ -13,6 +15,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
@@ -27,6 +31,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -46,6 +51,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -62,13 +68,25 @@ public final class EntryEditActivity extends Activity {
     private static final int REQ_ADD_ATT = 302;
     private static final int REQ_IMPORT_ICON = 303;
     private static final String DRAFT_ICON_PREFIX = "draft:";
+    private static final String CUSTOM_PREFIX = "cf:";
 
-    private static final class CustomFieldRow {
-        final EditText key, val;
-        final CheckBox prot;
-        final View root;
-        CustomFieldRow(EditText k, EditText v, CheckBox p, View r) {
-            this.key = k; this.val = v; this.prot = p; this.root = r;
+    private static final String[] STD_FIELDS = {
+        "UserName", "Password", "OTP", "URL", "OverrideURL", "Notes"
+    };
+
+    private static final class CustomFieldDraft {
+        final String id = UUID.randomUUID().toString();
+        String key;
+        boolean prot;
+        boolean pendingDelete;
+        LinearLayout card;
+        TextView tvKey;
+        TextView tvBadges;
+        EditText etVal;
+        View btnUp, btnDown;
+        CustomFieldDraft(String key, boolean prot) {
+            this.key = key;
+            this.prot = prot;
         }
     }
 
@@ -116,7 +134,7 @@ public final class EntryEditActivity extends Activity {
     private boolean passVisible = false;
     private boolean attachmentsDirty = false;
 
-    // Initial snapshot for accurate unsaved-changes detection on Back press.
+    // Initial snapshot for exact unsaved-changes detection on Back press
     private int initIconId = 0;
     private String initCustomIconUuid = "";
     private String initBgColorHex = "";
@@ -124,10 +142,16 @@ public final class EntryEditActivity extends Activity {
     private long initExpiryMs = 0L;
     private String initTitle = "", initUser = "", initPass = "", initUrl = "", initOverrideUrl = "", initNotes = "", initTags = "";
     private String initCustomSignature = "";
+    private String initOrderSignature = "";
 
     private final List<DraftAttachment> draftAttachments = new ArrayList<DraftAttachment>();
     private final Set<String> originalAttachmentKeys = new HashSet<String>();
     private final Map<String, DraftIcon> pendingIcons = new HashMap<String, DraftIcon>();
+
+    private final List<String> orderedTokens = new ArrayList<String>();
+    private final Map<String, View> tokenCards = new HashMap<String, View>();
+    private final Map<String, View[]> tokenArrows = new HashMap<String, View[]>();
+    private final Map<String, CustomFieldDraft> customDrafts = new HashMap<String, CustomFieldDraft>();
 
     private KeePassIcons.IconView iconPreview;
     private EditText etTitle, etUser, etPass, etUrl, etOverrideUrl, etNotes, etTags;
@@ -135,9 +159,8 @@ public final class EntryEditActivity extends Activity {
     private EntropyBarView entropyBar;
     private Button btnColor, btnExpiry;
     private CheckBox cbExpires;
-    private LinearLayout customContainer, attContainer;
+    private LinearLayout fieldsContainer, attContainer;
     private UiKit.ProgressOverlay overlay;
-    private final List<CustomFieldRow> customRows = new ArrayList<CustomFieldRow>();
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -163,6 +186,9 @@ public final class EntryEditActivity extends Activity {
                 originalAttachmentKeys.add(att.key);
                 draftAttachments.add(new DraftAttachment(att.key, att.sizeBytes, false, null));
             }
+        } else {
+            // New entries default cleanly to device clock + 1 month (unchecked)
+            expiryMs = UiKit.expiryFromNow(Calendar.MONTH, 1);
         }
         initIconId = iconId;
         initCustomIconUuid = customIconUuid;
@@ -216,9 +242,9 @@ public final class EntryEditActivity extends Activity {
 
         ScrollView scroll = new ScrollView(this);
         LinearLayout body = UiKit.vbox(this);
-        body.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 12), UiKit.dp(this, 16), UiKit.dp(this, 32));
+        body.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 12), UiKit.dp(this, 16), UiKit.dp(this, 36));
 
-        // Icon + Title row
+        // Pinned anchor: Icon + Title + Color
         LinearLayout topRow = UiKit.hbox(this);
         iconPreview = new KeePassIcons.IconView(this);
         bindIconPreview(db);
@@ -259,53 +285,178 @@ public final class EntryEditActivity extends Activity {
                 }));
         body.addView(btnColor, UiKit.matchWrap(0, UiKit.dp(this, 6)));
 
+        // Reorder hint
+        TextView orderHint = UiKit.text(this, getString(R.string.label_field_order_hint), 11.5f, theme.textDim, false);
+        body.addView(orderHint, UiKit.matchWrap(UiKit.dp(this, 6), UiKit.dp(this, 10)));
+
+        // Prepare standard field inputs
         etUser = UiKit.input(this, theme, getString(R.string.hint_username), false);
         etPass = UiKit.input(this, theme, getString(R.string.label_password), true);
         etPass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         etUrl = UiKit.input(this, theme, getString(R.string.hint_url), false);
-        etOverrideUrl = UiKit.input(this, theme, "Override URL", false);
+        etOverrideUrl = UiKit.input(this, theme, getString(R.string.label_override_url), false);
+        etNotes = UiKit.multilineInput(this, theme, getString(R.string.hint_notes), 4, false);
         etTags = UiKit.input(this, theme, getString(R.string.hint_tags), false);
-        etNotes = UiKit.input(this, theme, getString(R.string.hint_notes), false);
-        etNotes.setSingleLine(false);
-        etNotes.setMinLines(3);
-        etNotes.setGravity(Gravity.TOP | Gravity.START);
 
-        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_username)));
-        body.addView(etUser);
+        // Unified reorderable container for standard + custom fields
+        fieldsContainer = UiKit.vbox(this);
+        body.addView(fieldsContainer);
 
-        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_password)));
+        buildStandardFieldCards();
+
+        // Prefill values + build custom field drafts in saved cross-app order
+        orderedTokens.clear();
+        Map<String, String> keyToCustomToken = new HashMap<String, String>();
+        if (existing != null) {
+            etTitle.setText(KdbxDatabase.getEntryString(existing, "Title"));
+            etUser.setText(KdbxDatabase.getEntryString(existing, "UserName"));
+            etPass.setText(KdbxDatabase.getEntryString(existing, "Password"));
+            etUrl.setText(KdbxDatabase.getEntryString(existing, "URL"));
+            etOverrideUrl.setText(existing.childText("OverrideURL", ""));
+            etNotes.setText(KdbxDatabase.getEntryString(existing, "Notes"));
+            etTags.setText(existing.childText("Tags", ""));
+            for (XmlNode s : existing.childrenNamed("String")) {
+                String k = s.childText("Key", "");
+                if ("Title".equals(k) || "UserName".equals(k) || "Password".equals(k)
+                        || "URL".equals(k) || "Notes".equals(k) || Totp.isOtpFieldKey(k)) continue;
+                XmlNode vNode = s.child("Value");
+                String tok = createCustomFieldCard(k, vNode != null ? vNode.text : "",
+                        vNode != null && vNode.isProtected());
+                keyToCustomToken.put(k, tok);
+            }
+            // Apply saved KDBX CustomData lytsovault.field_order safely
+            List<String> savedOrder = KdbxDatabase.getEntryFieldOrder(existing);
+            for (String key : savedOrder) {
+                if (tokenCards.containsKey(key) && !orderedTokens.contains(key)) {
+                    orderedTokens.add(key);
+                } else {
+                    String ct = keyToCustomToken.get(key);
+                    if (ct != null && !orderedTokens.contains(ct)) orderedTokens.add(ct);
+                }
+            }
+        } else {
+            String preTitle = getIntent().getStringExtra(EXTRA_PREFILL_TITLE);
+            String preUser = getIntent().getStringExtra(EXTRA_PREFILL_USER);
+            String prePass = getIntent().getStringExtra(EXTRA_PREFILL_PASS);
+            String preUrl = getIntent().getStringExtra(EXTRA_PREFILL_URL);
+            if (preTitle != null) etTitle.setText(preTitle);
+            etUser.setText(preUser != null ? preUser : db.getDefaultUsername());
+            if (prePass != null) etPass.setText(prePass);
+            if (preUrl != null) etUrl.setText(preUrl);
+        }
+        for (String std : STD_FIELDS) {
+            if (!orderedTokens.contains(std)) orderedTokens.add(std);
+        }
+        for (String tok : customDrafts.keySet()) {
+            if (!orderedTokens.contains(tok)) orderedTokens.add(tok);
+        }
+        renderOrderedFields();
+
+        Button addField = UiKit.secondaryBtn(this, theme, "+ " + getString(R.string.btn_add_field));
+        addField.setOnClickListener(v -> showAddCustomFieldDialog());
+        body.addView(addField, UiKit.matchWrap(UiKit.dp(this, 6), UiKit.dp(this, 8)));
+
+        // Tags
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_tags)));
+        LinearLayout tagRow = UiKit.hbox(this);
+        tagRow.addView(etTags, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        tagRow.addView(UiKit.iconButton(this, VectorIconView.ICON_PLUS, theme.accent, 40, v -> pickExistingTag(db)));
+        body.addView(tagRow);
+
+        // Expiry date anchored to live device clock + 1-tap shortcuts (+1w / +1m / +1y)
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_expires)));
+        cbExpires = UiKit.checkBox(this, theme, R.string.label_expires, expires);
+        body.addView(cbExpires);
+        btnExpiry = UiKit.secondaryBtn(this, theme, formatExpiry());
+        btnExpiry.setOnClickListener(v -> pickExpiryDateTime());
+        body.addView(btnExpiry, UiKit.matchWrap(UiKit.dp(this, 4), UiKit.dp(this, 8)));
+
+        LinearLayout shortcutRow = UiKit.hbox(this);
+        shortcutRow.addView(expiryChip(R.string.label_expiry_1w, Calendar.WEEK_OF_YEAR, 1), chipLp(true));
+        shortcutRow.addView(expiryChip(R.string.label_expiry_1m, Calendar.MONTH, 1), chipLp(true));
+        shortcutRow.addView(expiryChip(R.string.label_expiry_1y, Calendar.YEAR, 1), chipLp(false));
+        body.addView(shortcutRow, UiKit.matchWrap(0, UiKit.dp(this, 4)));
+        body.addView(UiKit.text(this, getString(R.string.label_expiry_hint), 11f, theme.textDim, false));
+
+        // Draft-staged attachments
+        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_attachments)));
+        attContainer = UiKit.vbox(this);
+        body.addView(attContainer);
+        refreshDraftAttachments();
+        Button addAtt = UiKit.secondaryBtn(this, theme, "+ " + getString(R.string.btn_add_attachment));
+        addAtt.setOnClickListener(v -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            UiKit.safeStartForResult(EntryEditActivity.this, i, REQ_ADD_ATT, false);
+        });
+        body.addView(addAtt, UiKit.matchWrap(UiKit.dp(this, 8), 0));
+
+        // Initial snapshot for exact discard check
+        initTitle = etTitle.getText().toString();
+        initUser = etUser.getText().toString();
+        initPass = etPass.getText().toString();
+        initUrl = etUrl.getText().toString();
+        initOverrideUrl = etOverrideUrl.getText().toString();
+        initNotes = etNotes.getText().toString();
+        initTags = etTags.getText().toString();
+        initCustomSignature = customRowsSignature();
+        initOrderSignature = orderSignature();
+        updateEntropy();
+
+        scroll.addView(body);
+        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        outer.addView(root, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        overlay = new UiKit.ProgressOverlay(this, theme);
+        outer.addView(overlay.view(), new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        UiKit.attachRoot(this, outer, theme);
+    }
+
+    private void buildStandardFieldCards() {
+        tokenCards.clear();
+        tokenArrows.clear();
+
+        // UserName
+        registerTokenCard("UserName", wrapStandardCard("UserName", getString(R.string.label_username), etUser, null));
+
+        // Password + Eye + Dice + Entropy bar
+        LinearLayout pwContent = UiKit.vbox(this);
         LinearLayout pwRow = UiKit.hbox(this);
         pwRow.addView(etPass, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        pwRow.addView(UiKit.iconButton(this, VectorIconView.ICON_EYE, theme.textDim, 40, v -> {
+        pwRow.addView(UiKit.iconButton(this, VectorIconView.ICON_EYE, theme.textDim, 38, v -> {
             passVisible = !passVisible;
             etPass.setInputType(passVisible
                     ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
                     : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD));
             etPass.setSelection(etPass.getText().length());
         }));
-        pwRow.addView(UiKit.iconButton(this, VectorIconView.ICON_DICE, theme.accent, 40, v -> {
+        pwRow.addView(UiKit.iconButton(this, VectorIconView.ICON_DICE, theme.accent, 38, v -> {
             Intent i = new Intent(EntryEditActivity.this, GeneratorActivity.class);
             i.putExtra(GeneratorActivity.EXTRA_PICK_MODE, true);
             UiKit.safeStartForResult(EntryEditActivity.this, i, REQ_GEN, true);
         }));
-        body.addView(pwRow);
-
+        pwContent.addView(pwRow);
         entropyBar = new EntropyBarView(this, theme);
         LinearLayout.LayoutParams ebp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiKit.dp(this, 6));
         ebp.topMargin = UiKit.dp(this, 8);
-        body.addView(entropyBar, ebp);
+        pwContent.addView(entropyBar, ebp);
         entropyTv = UiKit.mono(this, "", 10.5f, theme.textDim, false);
-        body.addView(entropyTv, UiKit.matchWrap(UiKit.dp(this, 4), UiKit.dp(this, 4)));
+        pwContent.addView(entropyTv, UiKit.matchWrap(UiKit.dp(this, 4), 0));
         etPass.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { updateEntropy(); }
             @Override public void afterTextChanged(Editable s) {}
         });
+        registerTokenCard("Password", wrapStandardCard("Password", getString(R.string.label_password), pwContent, null));
 
-        // Guided OTP setup
-        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_totp)));
+        // OTP
+        LinearLayout otpContent = UiKit.vbox(this);
         tvOtpSummary = UiKit.mono(this, otpSummary(), 11.5f, theme.secondary, false);
-        body.addView(tvOtpSummary, UiKit.matchWrap(0, UiKit.dp(this, 6)));
+        otpContent.addView(tvOtpSummary, UiKit.matchWrap(0, UiKit.dp(this, 8)));
         Button btnOtp = UiKit.secondaryBtn(this, theme, getString(R.string.title_set_otp));
         btnOtp.setOnClickListener(v -> SetOtpDialog.show(EntryEditActivity.this, theme, configuredTotp,
                 etTitle.getText().toString(), etUser.getText().toString(),
@@ -322,96 +473,291 @@ public final class EntryEditActivity extends Activity {
                         tvOtpSummary.setText(otpSummary());
                     }
                 }));
-        body.addView(btnOtp);
+        otpContent.addView(btnOtp);
+        registerTokenCard("OTP", wrapStandardCard("OTP", getString(R.string.label_totp), otpContent, null));
 
-        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_url)));
-        body.addView(etUrl);
-        body.addView(UiKit.sectionLabel(this, theme, "Override URL"));
-        body.addView(etOverrideUrl);
+        // URL, Override URL, Notes
+        registerTokenCard("URL", wrapStandardCard("URL", getString(R.string.label_url), etUrl, null));
+        registerTokenCard("OverrideURL", wrapStandardCard("OverrideURL", getString(R.string.label_override_url), etOverrideUrl, null));
+        registerTokenCard("Notes", wrapStandardCard("Notes", getString(R.string.label_notes), etNotes, null));
+    }
 
-        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_tags)));
-        LinearLayout tagRow = UiKit.hbox(this);
-        tagRow.addView(etTags, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        tagRow.addView(UiKit.iconButton(this, VectorIconView.ICON_PLUS, theme.accent, 40, v -> pickExistingTag(db)));
-        body.addView(tagRow);
+    private LinearLayout wrapStandardCard(final String token, String label, View content, View extraAction) {
+        LinearLayout card = UiKit.card(this, theme, false);
+        LinearLayout header = UiKit.hbox(this);
+        TextView tv = UiKit.mono(this, label.toUpperCase(Locale.getDefault()), 10.5f, theme.accent, true);
+        header.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (extraAction != null) header.addView(extraAction);
+        View up = UiKit.iconButton(this, VectorIconView.ICON_ARROW_UP, theme.textDim, 32, v -> moveToken(token, -1));
+        View down = UiKit.iconButton(this, VectorIconView.ICON_ARROW_DOWN, theme.textDim, 32, v -> moveToken(token, 1));
+        header.addView(up);
+        header.addView(down);
+        tokenArrows.put(token, new View[]{ up, down });
+        card.addView(header, UiKit.matchWrap(0, UiKit.dp(this, 6)));
+        card.addView(content);
+        card.setLayoutParams(UiKit.matchWrap(0, UiKit.dp(this, 10)));
+        return card;
+    }
 
-        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_expires)));
-        cbExpires = UiKit.checkBox(this, theme, R.string.label_expires, expires);
-        body.addView(cbExpires);
-        btnExpiry = UiKit.secondaryBtn(this, theme, formatExpiry());
-        btnExpiry.setOnClickListener(v -> pickExpiryDateTime());
-        body.addView(btnExpiry, UiKit.matchWrap(UiKit.dp(this, 4), UiKit.dp(this, 6)));
+    private void registerTokenCard(String token, View card) {
+        tokenCards.put(token, card);
+    }
 
-        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_notes)));
-        body.addView(etNotes);
+    private String createCustomFieldCard(String key, String value, boolean prot) {
+        final CustomFieldDraft d = new CustomFieldDraft(key, prot);
+        final String token = CUSTOM_PREFIX + d.id;
 
-        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_custom_fields)));
-        customContainer = UiKit.vbox(this);
-        body.addView(customContainer);
-        Button addField = UiKit.secondaryBtn(this, theme, "+ " + getString(R.string.btn_add_field));
-        addField.setOnClickListener(v -> addCustomRow("", "", false));
-        body.addView(addField, UiKit.matchWrap(UiKit.dp(this, 8), 0));
+        LinearLayout card = UiKit.card(this, theme, false);
+        LinearLayout header = UiKit.hbox(this);
+        LinearLayout titleWrap = UiKit.vbox(this);
+        d.tvKey = UiKit.mono(this, d.key.toUpperCase(Locale.getDefault()), 10.5f, theme.accent, true);
+        d.tvBadges = UiKit.mono(this, "", 9.5f, theme.secondary, false);
+        titleWrap.addView(d.tvKey);
+        titleWrap.addView(d.tvBadges);
+        header.addView(titleWrap, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        // Draft-staged attachments (works on both existing and brand-new entries!)
-        body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_attachments)));
-        attContainer = UiKit.vbox(this);
-        body.addView(attContainer);
-        refreshDraftAttachments();
-        Button addAtt = UiKit.secondaryBtn(this, theme, "+ " + getString(R.string.btn_add_attachment));
-        addAtt.setOnClickListener(v -> {
-            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            i.addCategory(Intent.CATEGORY_OPENABLE);
-            i.setType("*/*");
-            UiKit.safeStartForResult(EntryEditActivity.this, i, REQ_ADD_ATT, false);
-        });
-        body.addView(addAtt, UiKit.matchWrap(UiKit.dp(this, 8), 0));
+        d.btnUp = UiKit.iconButton(this, VectorIconView.ICON_ARROW_UP, theme.textDim, 30, v -> moveToken(token, -1));
+        d.btnDown = UiKit.iconButton(this, VectorIconView.ICON_ARROW_DOWN, theme.textDim, 30, v -> moveToken(token, 1));
+        // Custom tag-with-3-dots action menu button!
+        View btnActions = UiKit.iconButton(this, VectorIconView.ICON_TAG_MORE, theme.accent, 34,
+                v -> showCustomFieldDialog(d, token, false));
+        header.addView(d.btnUp);
+        header.addView(d.btnDown);
+        header.addView(btnActions);
+        tokenArrows.put(token, new View[]{ d.btnUp, d.btnDown });
 
-        // Prefill fields & snapshot initial state
-        if (existing != null) {
-            etTitle.setText(KdbxDatabase.getEntryString(existing, "Title"));
-            etUser.setText(KdbxDatabase.getEntryString(existing, "UserName"));
-            etPass.setText(KdbxDatabase.getEntryString(existing, "Password"));
-            etUrl.setText(KdbxDatabase.getEntryString(existing, "URL"));
-            etOverrideUrl.setText(existing.childText("OverrideURL", ""));
-            etNotes.setText(KdbxDatabase.getEntryString(existing, "Notes"));
-            etTags.setText(existing.childText("Tags", ""));
-            for (XmlNode s : existing.childrenNamed("String")) {
-                String k = s.childText("Key", "");
-                if ("Title".equals(k) || "UserName".equals(k) || "Password".equals(k)
-                        || "URL".equals(k) || "Notes".equals(k) || Totp.isOtpFieldKey(k)) continue;
-                XmlNode vNode = s.child("Value");
-                addCustomRow(k, vNode != null ? vNode.text : "", vNode != null && vNode.isProtected());
-            }
+        d.etVal = UiKit.multilineInput(this, theme, getString(R.string.hint_field_value), 2, prot);
+        d.etVal.setText(value == null ? "" : value);
+
+        card.addView(header, UiKit.matchWrap(0, UiKit.dp(this, 6)));
+        card.addView(d.etVal);
+        card.setLayoutParams(UiKit.matchWrap(0, UiKit.dp(this, 10)));
+        d.card = card;
+
+        refreshCustomCardVisuals(d);
+        customDrafts.put(token, d);
+        tokenCards.put(token, card);
+        return token;
+    }
+
+    private void refreshCustomCardVisuals(CustomFieldDraft d) {
+        if (d.card == null) return;
+        d.tvKey.setText(d.key.toUpperCase(Locale.getDefault()));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(d.pendingDelete ? VaultTheme.withAlpha(theme.danger, theme.isDark ? 26 : 16) : theme.surface);
+        bg.setCornerRadius(UiKit.dp(this, 14));
+        bg.setStroke(Math.max(1, UiKit.dp(this, d.pendingDelete ? 1.5f : 1f)),
+                d.pendingDelete ? theme.danger : theme.border);
+        d.card.setBackground(bg);
+
+        if (d.pendingDelete) {
+            d.tvBadges.setText(getString(R.string.label_field_delete_pending_save));
+            d.tvBadges.setTextColor(theme.danger);
+            d.tvBadges.setVisibility(View.VISIBLE);
+            d.etVal.setAlpha(0.55f);
+            d.etVal.setEnabled(false);
+        } else if (d.prot) {
+            d.tvBadges.setText("● " + getString(R.string.label_protected));
+            d.tvBadges.setTextColor(theme.secondary);
+            d.tvBadges.setVisibility(View.VISIBLE);
+            d.etVal.setAlpha(1f);
+            d.etVal.setEnabled(true);
         } else {
-            String preTitle = getIntent().getStringExtra(EXTRA_PREFILL_TITLE);
-            String preUser = getIntent().getStringExtra(EXTRA_PREFILL_USER);
-            String prePass = getIntent().getStringExtra(EXTRA_PREFILL_PASS);
-            String preUrl = getIntent().getStringExtra(EXTRA_PREFILL_URL);
-            if (preTitle != null) etTitle.setText(preTitle);
-            etUser.setText(preUser != null ? preUser : db.getDefaultUsername());
-            if (prePass != null) etPass.setText(prePass);
-            if (preUrl != null) etUrl.setText(preUrl);
+            d.tvBadges.setVisibility(View.GONE);
+            d.etVal.setAlpha(1f);
+            d.etVal.setEnabled(true);
         }
-        initTitle = etTitle.getText().toString();
-        initUser = etUser.getText().toString();
-        initPass = etPass.getText().toString();
-        initUrl = etUrl.getText().toString();
-        initOverrideUrl = etOverrideUrl.getText().toString();
-        initNotes = etNotes.getText().toString();
-        initTags = etTags.getText().toString();
-        initCustomSignature = customRowsSignature();
-        updateEntropy();
+    }
+
+    private void showAddCustomFieldDialog() {
+        final CustomFieldDraft temp = new CustomFieldDraft("", false);
+        showCustomFieldDialog(temp, null, true);
+    }
+
+    /**
+     * Custom field dialog (triggered by ICON_TAG_MORE or + Add Field):
+     * - Edit key & multiline value
+     * - Protect toggle (AUTOMATICALLY disabled while Trash is armed!)
+     * - 2-stage Trash: 1st click arms delete, 2nd click disarms keeping other edits;
+     *   actual deletion/edit only happens on OK!
+     */
+    private void showCustomFieldDialog(final CustomFieldDraft target, final String existingToken, final boolean isNew) {
+        if (!UiKit.isAlive(this)) return;
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout body = UiKit.vbox(this);
+        int p = UiKit.dp(this, 20);
+        body.setPadding(p, UiKit.dp(this, 10), p, dp(8));
+
+        body.addView(UiKit.mono(this, getString(R.string.hint_field_name).toUpperCase(Locale.getDefault()),
+                10f, theme.accent, true));
+        final EditText ek = UiKit.input(this, theme, getString(R.string.hint_field_name), false);
+        ek.setText(target.key);
+        body.addView(ek, UiKit.matchWrap(UiKit.dp(this, 4), UiKit.dp(this, 12)));
+
+        body.addView(UiKit.mono(this, getString(R.string.hint_field_value).toUpperCase(Locale.getDefault()),
+                10f, theme.accent, true));
+        final EditText ev = UiKit.multilineInput(this, theme, getString(R.string.hint_field_value), 3, target.prot);
+        if (!isNew && target.etVal != null) ev.setText(target.etVal.getText().toString());
+        body.addView(ev, UiKit.matchWrap(UiKit.dp(this, 4), UiKit.dp(this, 14)));
+
+        // Protect toggle row (locked when Trash is armed!)
+        final boolean[] trashArmed = { !isNew && target.pendingDelete };
+        final LinearLayout protCard = UiKit.card(this, theme, false);
+        LinearLayout protRow = UiKit.hbox(this);
+        LinearLayout protTxt = UiKit.vbox(this);
+        protTxt.addView(UiKit.text(this, getString(R.string.label_protected), 14f, theme.text, true));
+        final TextView protSub = UiKit.text(this, getString(R.string.label_field_protect_locked), 11.5f, theme.danger, false);
+        protTxt.addView(protSub);
+        protRow.addView(protTxt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final Switch swProt = new Switch(this);
+        UiKit.styleSwitch(swProt, theme);
+        swProt.setChecked(target.prot);
+        protRow.addView(swProt);
+        protCard.addView(protRow);
+        body.addView(protCard, UiKit.matchWrap(0, UiKit.dp(this, 10)));
+
+        // 2-stage Trash selector card (only for existing fields)
+        final LinearLayout trashCard = UiKit.card(this, theme, true);
+        final TextView trashTitle = UiKit.text(this, "", 13.5f, theme.danger, true);
+        final TextView trashWarn = UiKit.text(this, getString(R.string.label_field_delete_armed), 11.5f, theme.textDim, false);
+        final VectorIconView trashIcon = new VectorIconView(this, VectorIconView.ICON_TRASH, theme.danger);
+        final Runnable refreshTrashUi = () -> {
+            if (trashArmed[0]) {
+                GradientDrawable dBg = new GradientDrawable();
+                dBg.setColor(VaultTheme.withAlpha(theme.danger, theme.isDark ? 42 : 26));
+                dBg.setCornerRadius(UiKit.dp(this, 14));
+                dBg.setStroke(Math.max(1, UiKit.dp(this, 1.5f)), theme.danger);
+                trashCard.setBackground(dBg);
+                trashTitle.setText(R.string.label_field_delete_disarm);
+                trashWarn.setVisibility(View.VISIBLE);
+                swProt.setEnabled(false);
+                protCard.setAlpha(0.45f);
+                protSub.setVisibility(View.VISIBLE);
+                ek.setEnabled(false);
+                ev.setEnabled(false);
+            } else {
+                trashCard.setBackground(theme.cardBg(this, 14));
+                trashTitle.setText(R.string.label_field_delete_arm);
+                trashWarn.setVisibility(View.GONE);
+                swProt.setEnabled(true);
+                protCard.setAlpha(1f);
+                protSub.setVisibility(View.GONE);
+                ek.setEnabled(true);
+                ev.setEnabled(true);
+            }
+        };
+
+        if (!isNew) {
+            LinearLayout tr = UiKit.hbox(this);
+            LinearLayout.LayoutParams tip = new LinearLayout.LayoutParams(UiKit.dp(this, 22), UiKit.dp(this, 22));
+            tip.rightMargin = UiKit.dp(this, 12);
+            tr.addView(trashIcon, tip);
+            LinearLayout tTxt = UiKit.vbox(this);
+            tTxt.addView(trashTitle);
+            tTxt.addView(trashWarn, UiKit.matchWrap(UiKit.dp(this, 3), 0));
+            tr.addView(tTxt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            trashCard.addView(tr);
+            trashCard.setOnClickListener(v -> {
+                trashArmed[0] = !trashArmed[0];
+                refreshTrashUi.run();
+            });
+            body.addView(trashCard, UiKit.matchWrap(0, UiKit.dp(this, 8)));
+
+            // Move buttons inside dialog for extra accessibility
+            LinearLayout moveRow = UiKit.hbox(this);
+            Button bUp = UiKit.secondaryBtn(this, theme, "↑ " + getString(R.string.label_move_up));
+            Button bDown = UiKit.secondaryBtn(this, theme, "↓ " + getString(R.string.label_move_down));
+            bUp.setOnClickListener(v -> moveToken(existingToken, -1));
+            bDown.setOnClickListener(v -> moveToken(existingToken, 1));
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            mlp.rightMargin = UiKit.dp(this, 8);
+            moveRow.addView(bUp, mlp);
+            moveRow.addView(bDown, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            body.addView(moveRow, UiKit.matchWrap(UiKit.dp(this, 4), 0));
+        }
+        refreshTrashUi.run();
 
         scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        outer.addView(root, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        UiKit.safeShow(this, UiKit.dialog(this, theme)
+                .setTitle(isNew ? R.string.btn_add_field : R.string.label_field_actions)
+                .setView(scroll)
+                .setPositiveButton(R.string.btn_ok, (d, w) -> {
+                    if (isNew) {
+                        String newKey = ek.getText().toString().trim();
+                        if (newKey.isEmpty()) {
+                            Toast.makeText(this, R.string.label_field_name_required, Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        String tok = createCustomFieldCard(newKey, ev.getText().toString(), swProt.isChecked());
+                        orderedTokens.add(tok);
+                        renderOrderedFields();
+                    } else {
+                        if (trashArmed[0]) {
+                            target.pendingDelete = true;
+                        } else {
+                            String newKey = ek.getText().toString().trim();
+                            if (!newKey.isEmpty()) target.key = newKey;
+                            target.pendingDelete = false;
+                            target.prot = swProt.isChecked();
+                            if (target.etVal != null) target.etVal.setText(ev.getText().toString());
+                        }
+                        refreshCustomCardVisuals(target);
+                    }
+                })
+                .setNegativeButton(R.string.btn_cancel, null));
+    }
 
-        overlay = new UiKit.ProgressOverlay(this, theme);
-        outer.addView(overlay.view(), new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    private int dp(int v) { return UiKit.dp(this, v); }
 
-        UiKit.attachRoot(this, outer, theme);
+    private void moveToken(String token, int delta) {
+        int idx = orderedTokens.indexOf(token);
+        if (idx < 0) return;
+        int next = idx + delta;
+        if (next < 0 || next >= orderedTokens.size()) return;
+        orderedTokens.set(idx, orderedTokens.get(next));
+        orderedTokens.set(next, token);
+        renderOrderedFields();
+    }
+
+    private void renderOrderedFields() {
+        if (fieldsContainer == null) return;
+        fieldsContainer.removeAllViews();
+        for (int i = 0; i < orderedTokens.size(); i++) {
+            String tok = orderedTokens.get(i);
+            View card = tokenCards.get(tok);
+            if (card == null) continue;
+            if (card.getParent() instanceof ViewGroup) ((ViewGroup) card.getParent()).removeView(card);
+            fieldsContainer.addView(card);
+            View[] arrows = tokenArrows.get(tok);
+            if (arrows != null && arrows.length == 2) {
+                boolean canUp = i > 0;
+                boolean canDown = i < orderedTokens.size() - 1;
+                arrows[0].setEnabled(canUp);
+                arrows[0].setAlpha(canUp ? 1f : 0.25f);
+                arrows[1].setEnabled(canDown);
+                arrows[1].setAlpha(canDown ? 1f : 0.25f);
+            }
+        }
+    }
+
+    private Button expiryChip(int labelRes, final int calField, final int amount) {
+        Button b = UiKit.secondaryBtn(this, theme, getString(labelRes));
+        b.setTextSize(12.5f);
+        b.setMinimumHeight(UiKit.dp(this, 40));
+        b.setPadding(UiKit.dp(this, 8), UiKit.dp(this, 6), UiKit.dp(this, 8), UiKit.dp(this, 6));
+        b.setOnClickListener(v -> {
+            // ALWAYS read fresh device clock & exact current hour:minute on every tap!
+            expiryMs = UiKit.expiryFromNow(calField, amount);
+            cbExpires.setChecked(true);
+            btnExpiry.setText(formatExpiry());
+        });
+        return b;
+    }
+
+    private LinearLayout.LayoutParams chipLp(boolean rightMargin) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        if (rightMargin) lp.rightMargin = UiKit.dp(this, 8);
+        return lp;
     }
 
     private void stageDraftIcon(byte[] bytes, String name) {
@@ -446,16 +792,35 @@ public final class EntryEditActivity extends Activity {
 
     private String customRowsSignature() {
         StringBuilder sb = new StringBuilder();
-        for (CustomFieldRow r : customRows) {
-            sb.append(r.key.getText()).append('\0')
-              .append(r.val.getText()).append('\0')
-              .append(r.prot.isChecked() ? '1' : '0').append('\1');
+        for (String tok : orderedTokens) {
+            if (!tok.startsWith(CUSTOM_PREFIX)) continue;
+            CustomFieldDraft d = customDrafts.get(tok);
+            if (d == null) continue;
+            sb.append(d.key).append('\0')
+              .append(d.etVal != null ? d.etVal.getText() : "").append('\0')
+              .append(d.prot ? '1' : '0').append('\0')
+              .append(d.pendingDelete ? 'D' : 'K').append('\1');
+        }
+        return sb.toString();
+    }
+
+    private String orderSignature() {
+        StringBuilder sb = new StringBuilder();
+        for (String tok : orderedTokens) {
+            if (tok.startsWith(CUSTOM_PREFIX)) {
+                CustomFieldDraft d = customDrafts.get(tok);
+                if (d != null && !d.pendingDelete && !d.key.trim().isEmpty()) {
+                    sb.append(d.key.trim()).append('\n');
+                }
+            } else {
+                sb.append(tok).append('\n');
+            }
         }
         return sb.toString();
     }
 
     private boolean hasUnsavedChanges() {
-        if (attachmentsDirty || totpTouched || !pendingIcons.isEmpty() && customIconUuid.startsWith(DRAFT_ICON_PREFIX)) {
+        if (attachmentsDirty || totpTouched || (!pendingIcons.isEmpty() && customIconUuid.startsWith(DRAFT_ICON_PREFIX))) {
             return true;
         }
         return iconId != initIconId
@@ -470,7 +835,8 @@ public final class EntryEditActivity extends Activity {
                 || !etOverrideUrl.getText().toString().equals(initOverrideUrl)
                 || !etNotes.getText().toString().equals(initNotes)
                 || !etTags.getText().toString().equals(initTags)
-                || !customRowsSignature().equals(initCustomSignature);
+                || !customRowsSignature().equals(initCustomSignature)
+                || !orderSignature().equals(initOrderSignature);
     }
 
     private String otpSummary() {
@@ -480,13 +846,12 @@ public final class EntryEditActivity extends Activity {
     }
 
     private String formatExpiry() {
-        if (expiryMs <= 0) return getString(R.string.btn_pick_date);
+        if (!UiKit.isSaneExpiry(expiryMs)) return getString(R.string.btn_pick_date);
         return DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(expiryMs));
     }
 
     private void pickExpiryDateTime() {
-        final Calendar cal = Calendar.getInstance();
-        if (expiryMs > 0) cal.setTimeInMillis(expiryMs);
+        final Calendar cal = UiKit.safeExpiryCalendar(expiryMs);
         UiKit.showDatePicker(this, theme, cal, (view, y, m, d) -> {
             cal.set(y, m, d);
             UiKit.showTimePicker(EntryEditActivity.this, theme, cal, (tp, h, min) -> {
@@ -515,27 +880,6 @@ public final class EntryEditActivity extends Activity {
                 }));
     }
 
-    private void addCustomRow(String k, String v, boolean prot) {
-        final LinearLayout card = UiKit.card(this, theme, false);
-        final EditText ek = UiKit.input(this, theme, getString(R.string.hint_field_name), false);
-        ek.setText(k);
-        final EditText ev = UiKit.input(this, theme, getString(R.string.hint_field_value), prot);
-        ev.setText(v);
-        LinearLayout bottom = UiKit.hbox(this);
-        final CheckBox cb = UiKit.checkBox(this, theme, R.string.label_protected, prot);
-        bottom.addView(cb, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        final CustomFieldRow row = new CustomFieldRow(ek, ev, cb, card);
-        bottom.addView(UiKit.iconButton(this, VectorIconView.ICON_TRASH, theme.danger, 36, view -> {
-            customRows.remove(row);
-            customContainer.removeView(card);
-        }));
-        card.addView(ek, UiKit.matchWrap(0, UiKit.dp(this, 8)));
-        card.addView(ev, UiKit.matchWrap(0, UiKit.dp(this, 6)));
-        card.addView(bottom);
-        customRows.add(row);
-        customContainer.addView(card, UiKit.matchWrap(0, UiKit.dp(this, 10)));
-    }
-
     private void updateEntropy() {
         int bits = PasswordGenerator.estimateEntropyBits(etPass.getText().toString());
         entropyBar.setBits(bits);
@@ -555,7 +899,7 @@ public final class EntryEditActivity extends Activity {
             entryUuid = entry.childText("UUID", "");
         }
 
-        // Commit staged custom / category icon ONLY now!
+        // Commit staged custom / category icon ONLY now
         String finalCustomIcon = customIconUuid;
         if (customIconUuid != null && customIconUuid.startsWith(DRAFT_ICON_PREFIX)) {
             DraftIcon di = pendingIcons.get(customIconUuid);
@@ -579,7 +923,7 @@ public final class EntryEditActivity extends Activity {
 
         XmlNode times = entry.getOrCreateChild("Times");
         times.setChildText("Expires", cbExpires.isChecked() ? "True" : "False");
-        if (expiryMs > 0) db.setTimeEpochMs(entry, "ExpiryTime", expiryMs);
+        if (UiKit.isSaneExpiry(expiryMs)) db.setTimeEpochMs(entry, "ExpiryTime", expiryMs);
 
         KdbxDatabase.setEntryString(entry, "Title", etTitle.getText().toString(), false);
         KdbxDatabase.setEntryString(entry, "UserName", etUser.getText().toString(), false);
@@ -605,12 +949,32 @@ public final class EntryEditActivity extends Activity {
                     || "URL".equals(k) || "Notes".equals(k) || Totp.isOtpFieldKey(k)) continue;
             entry.children.remove(i);
         }
-        for (CustomFieldRow r : customRows) {
-            String k = r.key.getText().toString().trim();
-            if (!k.isEmpty()) KdbxDatabase.setEntryString(entry, k, r.val.getText().toString(), r.prot.isChecked());
-        }
 
-        // Commit staged attachment additions & deletions ONLY now!
+        List<String> finalOrder = new ArrayList<String>();
+        for (String tok : orderedTokens) {
+            if (tok.startsWith(CUSTOM_PREFIX)) {
+                CustomFieldDraft d = customDrafts.get(tok);
+                if (d == null || d.pendingDelete) continue;
+                String k = d.key.trim();
+                if (k.isEmpty()) continue;
+                String val = d.etVal != null ? d.etVal.getText().toString() : "";
+                KdbxDatabase.setEntryString(entry, k, val, d.prot);
+                finalOrder.add(k);
+            } else {
+                finalOrder.add(tok);
+            }
+        }
+        // Cross-app compatible field ordering in Entry/CustomData
+        boolean isDefaultOrder = finalOrder.size() == STD_FIELDS.length;
+        if (isDefaultOrder) {
+            for (int i = 0; i < STD_FIELDS.length; i++) {
+                if (!STD_FIELDS[i].equals(finalOrder.get(i))) { isDefaultOrder = false; break; }
+            }
+        }
+        if (isDefaultOrder) KdbxDatabase.setEntryFieldOrder(entry, null);
+        else KdbxDatabase.setEntryFieldOrder(entry, finalOrder);
+
+        // Commit staged attachment additions & deletions ONLY now
         if (attachmentsDirty) {
             Set<String> keptOrig = new HashSet<String>();
             for (DraftAttachment a : draftAttachments) {
@@ -671,7 +1035,7 @@ public final class EntryEditActivity extends Activity {
             new Thread(() -> {
                 try {
                     final byte[] bytes = VaultSession.readUri(this, uri);
-                    if (bytes.length > 512 * 1024) throw new IllegalArgumentException("Icon > 512 KB");
+                    if (bytes.length > 512 * 1024) throw new IllegalArgumentException(getString(R.string.label_icon_too_large));
                     final String name = uri.getLastPathSegment();
                     runOnUiThread(() -> {
                         if (!UiKit.isAlive(this)) return;

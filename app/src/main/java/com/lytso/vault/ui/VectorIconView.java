@@ -50,6 +50,11 @@ public final class VectorIconView extends View {
     public static final int ICON_SHARE = 35;
     public static final int ICON_CHEVRON_DOWN = 36;
     public static final int ICON_CHEVRON_UP = 37;
+    public static final int ICON_MENU = 38;
+    public static final int ICON_TAG_MORE = 39;
+    public static final int ICON_ARROW_UP = 40;
+    public static final int ICON_ARROW_DOWN = 41;
+    public static final int ICON_TEMPLATE = 42;
 
     private int icon;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -168,19 +173,29 @@ public final class VectorIconView extends View {
                 path.lineTo(ox + 9.5f * u, oy + 18 * u);
                 c.drawPath(path, paint);
                 break;
-            case ICON_SETTINGS:
-                c.drawCircle(ox + 12 * u, oy + 12 * u, 3.5f * u, paint);
-                for (int i = 0; i < 8; i++) {
-                    double ang = i * Math.PI / 4.0;
-                    c.drawLine(
-                            ox + (float) (12 + Math.cos(ang) * 6.5) * u,
-                            oy + (float) (12 + Math.sin(ang) * 6.5) * u,
-                            ox + (float) (12 + Math.cos(ang) * 9.5) * u,
-                            oy + (float) (12 + Math.sin(ang) * 9.5) * u,
-                            paint
-                    );
+            case ICON_SETTINGS: {
+                // Solid connected 8-tooth geometric gear ring (never looks like a sun!)
+                int teeth = 8;
+                double outerR = 9.8;
+                double rootR = 7.1;
+                double halfTip = Math.PI / 18.0;
+                double halfRoot = Math.PI / 11.5;
+                for (int i = 0; i < teeth; i++) {
+                    double base = i * (2.0 * Math.PI / teeth) - Math.PI / 2.0;
+                    double[] angs = { base - halfRoot, base - halfTip, base + halfTip, base + halfRoot };
+                    double[] rads = { rootR, outerR, outerR, rootR };
+                    for (int k = 0; k < 4; k++) {
+                        float px = ox + (float) (12.0 + Math.cos(angs[k]) * rads[k]) * u;
+                        float py = oy + (float) (12.0 + Math.sin(angs[k]) * rads[k]) * u;
+                        if (i == 0 && k == 0) path.moveTo(px, py);
+                        else path.lineTo(px, py);
+                    }
                 }
+                path.close();
+                c.drawPath(path, paint);
+                c.drawCircle(ox + 12 * u, oy + 12 * u, 3.0f * u, paint);
                 break;
+            }
             case ICON_TRASH:
                 c.drawLine(ox + 5 * u, oy + 7 * u, ox + 19 * u, oy + 7 * u, paint);
                 c.drawLine(ox + 9 * u, oy + 4.5f * u, ox + 15 * u, oy + 4.5f * u, paint);
@@ -378,6 +393,51 @@ public final class VectorIconView extends View {
                 path.lineTo(ox + 12 * u, oy + 8.5f * u);
                 path.lineTo(ox + 18 * u, oy + 14.5f * u);
                 c.drawPath(path, paint);
+                break;
+            case ICON_MENU:
+                // Asymmetric Swiss 3-bar drawer mark
+                c.drawLine(ox + 4 * u, oy + 6.5f * u, ox + 20 * u, oy + 6.5f * u, paint);
+                c.drawLine(ox + 4 * u, oy + 12 * u, ox + 14.5f * u, oy + 12 * u, paint);
+                c.drawLine(ox + 4 * u, oy + 17.5f * u, ox + 18 * u, oy + 17.5f * u, paint);
+                break;
+            case ICON_TAG_MORE:
+                // Custom tag/label badge silhouette with 3 dots inside
+                path.moveTo(ox + 3.5f * u, oy + 8.2f * u);
+                path.quadTo(ox + 3.5f * u, oy + 6.2f * u, ox + 5.5f * u, oy + 6.2f * u);
+                path.lineTo(ox + 15.6f * u, oy + 6.2f * u);
+                path.quadTo(ox + 16.6f * u, oy + 6.2f * u, ox + 17.3f * u, oy + 7.0f * u);
+                path.lineTo(ox + 21.1f * u, oy + 11.3f * u);
+                path.quadTo(ox + 21.7f * u, oy + 12.0f * u, ox + 21.1f * u, oy + 12.7f * u);
+                path.lineTo(ox + 17.3f * u, oy + 17.0f * u);
+                path.quadTo(ox + 16.6f * u, oy + 17.8f * u, ox + 15.6f * u, oy + 17.8f * u);
+                path.lineTo(ox + 5.5f * u, oy + 17.8f * u);
+                path.quadTo(ox + 3.5f * u, oy + 17.8f * u, ox + 3.5f * u, oy + 15.8f * u);
+                path.close();
+                c.drawPath(path, paint);
+                paint.setStyle(Paint.Style.FILL);
+                c.drawCircle(ox + 7.6f * u, oy + 12 * u, 1.25f * u, paint);
+                c.drawCircle(ox + 11.4f * u, oy + 12 * u, 1.25f * u, paint);
+                c.drawCircle(ox + 15.2f * u, oy + 12 * u, 1.25f * u, paint);
+                break;
+            case ICON_ARROW_UP:
+                c.drawLine(ox + 12 * u, oy + 19 * u, ox + 12 * u, oy + 5.5f * u, paint);
+                path.moveTo(ox + 6.5f * u, oy + 11 * u);
+                path.lineTo(ox + 12 * u, oy + 5.5f * u);
+                path.lineTo(ox + 17.5f * u, oy + 11 * u);
+                c.drawPath(path, paint);
+                break;
+            case ICON_ARROW_DOWN:
+                c.drawLine(ox + 12 * u, oy + 5 * u, ox + 12 * u, oy + 18.5f * u, paint);
+                path.moveTo(ox + 6.5f * u, oy + 13 * u);
+                path.lineTo(ox + 12 * u, oy + 18.5f * u);
+                path.lineTo(ox + 17.5f * u, oy + 13 * u);
+                c.drawPath(path, paint);
+                break;
+            case ICON_TEMPLATE:
+                rect.set(ox + 4 * u, oy + 4 * u, ox + 20 * u, oy + 20 * u);
+                c.drawRoundRect(rect, 2.5f * u, 2.5f * u, paint);
+                c.drawLine(ox + 4 * u, oy + 9.5f * u, ox + 20 * u, oy + 9.5f * u, paint);
+                c.drawLine(ox + 10 * u, oy + 9.5f * u, ox + 10 * u, oy + 20 * u, paint);
                 break;
             default:
                 break;

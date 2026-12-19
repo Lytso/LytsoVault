@@ -1,7 +1,7 @@
 /*
  * Copyright 2026 Lytso.
  * GPL-3.0-or-later — Part of LytsoVault.
- * 5 exclusive paired Light/Dark Swiss-Terminal Vault palettes + programmatic drawables (0 KB XML bloat).
+ * 6 exclusive paired Light/Dark Swiss-Terminal & OLED Vault palettes + programmatic drawables (0 KB XML bloat).
  */
 package com.lytso.vault.ui;
 
@@ -59,7 +59,8 @@ public final class VaultTheme {
         R.string.theme_violet,
         R.string.theme_emerald,
         R.string.theme_crimson,
-        R.string.theme_amber
+        R.string.theme_amber,
+        R.string.theme_oled
     };
 
     private static final VaultTheme[] DARK_THEMES = {
@@ -67,7 +68,8 @@ public final class VaultTheme {
         new VaultTheme(true, "#0B0714", "#130E22", "#1C1531", "#312550", "#EFEAF9", "#A395C2", "#A78BFA", "#1C0B42", "#261A46", "#F472B6", "#F59E0B", "#FB7185"),
         new VaultTheme(true, "#06110E", "#0C1D18", "#132922", "#214238", "#E6F4EF", "#84AA9D", "#10B981", "#032419", "#0D3528", "#38BDF8", "#F59E0B", "#FB7185"),
         new VaultTheme(true, "#0E080A", "#180F12", "#23161B", "#3E2830", "#F5E9EC", "#B4959E", "#F43F5E", "#35040E", "#38141D", "#FB923C", "#F59E0B", "#FCA5A5"),
-        new VaultTheme(true, "#0D0B08", "#17140E", "#221D15", "#3C3325", "#F5EFE4", "#B2A590", "#F59E0B", "#261702", "#35260C", "#38BDF8", "#FBBF24", "#FB7185")
+        new VaultTheme(true, "#0D0B08", "#17140E", "#221D15", "#3C3325", "#F5EFE4", "#B2A590", "#F59E0B", "#261702", "#35260C", "#38BDF8", "#FBBF24", "#FB7185"),
+        new VaultTheme(true, "#000000", "#0A0A0C", "#141418", "#24242A", "#EBEFF5", "#8B95A5", "#5EB5C4", "#04181D", "#0E252A", "#4FC29A", "#E5A93C", "#EB6B7B")
     };
 
     private static final VaultTheme[] LIGHT_THEMES = {
@@ -75,7 +77,8 @@ public final class VaultTheme {
         new VaultTheme(false, "#E5E1EE", "#EDEAF3", "#DAD3E7", "#BDB2D2", "#1F1830", "#584B74", "#6D28D9", "#F4F1FA", "#DCD0F2", "#BE185D", "#B45309", "#BE123C"),
         new VaultTheme(false, "#DFE9E5", "#E9F0ED", "#D2E0DA", "#AFC4BC", "#142620", "#466358", "#047857", "#EFF7F4", "#C6E3D7", "#0369A1", "#B45309", "#BE123C"),
         new VaultTheme(false, "#EBE1E3", "#F1EAEC", "#E0D2D5", "#C7B0B5", "#28141A", "#684952", "#BE123C", "#F8EFF1", "#F0CCD4", "#B45309", "#B45309", "#9F1239"),
-        new VaultTheme(false, "#EAE4D8", "#F1ECE3", "#DDD4C4", "#C4B6A0", "#251E15", "#635542", "#B45309", "#F9F4EA", "#EDE0C2", "#0369A1", "#9A3412", "#B91C1C")
+        new VaultTheme(false, "#EAE4D8", "#F1ECE3", "#DDD4C4", "#C4B6A0", "#251E15", "#635542", "#B45309", "#F9F4EA", "#EDE0C2", "#0369A1", "#9A3412", "#B91C1C"),
+        new VaultTheme(false, "#E6E5E0", "#EFECE6", "#DCD9D0", "#BEB9AC", "#1F2328", "#555B64", "#1E6A78", "#F2F7F8", "#CEE1E4", "#1F6F56", "#9E5F0A", "#A6263A")
     };
 
     public static VaultTheme preview(int idx, boolean dark) {

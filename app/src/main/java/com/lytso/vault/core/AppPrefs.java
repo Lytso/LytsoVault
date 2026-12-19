@@ -151,7 +151,7 @@ public final class AppPrefs {
     public static boolean isLockOnScreenOff(Context ctx) { return raw(ctx).getBoolean("lock_screen_off", true); }
     public static void setLockOnScreenOff(Context ctx, boolean v) { raw(ctx).edit().putBoolean("lock_screen_off", v).apply(); }
 
-    public static boolean isLockOnBackRoot(Context ctx) { return raw(ctx).getBoolean("lock_back_root", true); }
+    public static boolean isLockOnBackRoot(Context ctx) { return raw(ctx).getBoolean("lock_back_root", false); }
     public static void setLockOnBackRoot(Context ctx, boolean v) { raw(ctx).edit().putBoolean("lock_back_root", v).apply(); }
 
     public static boolean showLockButton(Context ctx) { return raw(ctx).getBoolean("show_lock_button", true); }

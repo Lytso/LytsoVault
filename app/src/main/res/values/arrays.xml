@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="icon_names">
+        <item>Key</item>
+        <item>World</item>
+        <item>Warning</item>
+        <item>Server</item>
+        <item>Clipboard</item>
+        <item>Message</item>
+        <item>Certificate</item>
+        <item>Notepad</item>
+        <item>Network</item>
+        <item>Identity</item>
+        <item>Document</item>
+        <item>Camera</item>
+        <item>Wi-Fi</item>
+        <item>Keystore</item>
+        <item>Palette</item>
+        <item>Scanner</item>
+        <item>Seal</item>
+        <item>Drive</item>
+        <item>Disk</item>
+        <item>E-Mail</item>
+        <item>Settings</item>
+        <item>Check</item>
+        <item>Chat</item>
+        <item>Monitor</item>
+        <item>Audio</item>
+        <item>Archive</item>
+        <item>Shield</item>
+        <item>User</item>
+        <item>Pin</item>
+        <item>Lock</item>
+        <item>Terminal</item>
+        <item>Printer</item>
+        <item>Image</item>
+        <item>Search</item>
+        <item>Sliders</item>
+        <item>Package</item>
+        <item>Zip</item>
+        <item>Credit Card</item>
+        <item>Bank</item>
+        <item>Clock</item>
+        <item>Study</item>
+        <item>Games</item>
+        <item>Flash</item>
+        <item>Recycle Bin</item>
+        <item>Note</item>
+        <item>Cancel</item>
+        <item>Help</item>
+        <item>Box</item>
+        <item>Folder</item>
+        <item>Folder Open</item>
+        <item>Database</item>
+        <item>Unlock</item>
+        <item>Refresh</item>
+        <item>Template</item>
+        <item>Shell</item>
+        <item>History</item>
+        <item>Star Folder</item>
+        <item>List</item>
+        <item>Tools</item>
+        <item>Build</item>
+        <item>Home</item>
+        <item>Star</item>
+        <item>Penguin</item>
+        <item>Vault Folder</item>
+        <item>Nodes</item>
+        <item>CPU</item>
+        <item>Money</item>
+        <item>Key Card</item>
+        <item>Safe</item>
+    </string-array>
+
+    <string-array name="category_names">
+        <item>Games</item>
+        <item>Movies</item>
+        <item>Series / TV</item>
+        <item>Music</item>
+        <item>Headphones</item>
+        <item>Streaming</item>
+        <item>Cards</item>
+        <item>Identity</item>
+        <item>Shopping</item>
+        <item>Crypto</item>
+        <item>Social</item>
+        <item>Travel</item>
+        <item>Car</item>
+        <item>Health</item>
+        <item>Books</item>
+        <item>Food</item>
+    </string-array>
+</resources>

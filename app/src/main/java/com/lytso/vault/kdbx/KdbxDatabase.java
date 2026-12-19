@@ -840,6 +840,27 @@ public final class KdbxDatabase {
         return c;
     }
 
+    public static int countSubgroupsRec(XmlNode g) {
+        int c = 0;
+        for (XmlNode sub : g.childrenNamed("Group")) {
+            c += 1 + countSubgroupsRec(sub);
+        }
+        return c;
+    }
+
+    public boolean resolveEffectiveGroupBool(XmlNode group, String tag, boolean fallback) {
+        XmlNode cur = group;
+        int guard = 0;
+        while (cur != null && guard++ < 64) {
+            String raw = cur.childText(tag, "null");
+            if ("True".equalsIgnoreCase(raw)) return true;
+            if ("False".equalsIgnoreCase(raw)) return false;
+            if (cur == getRootGroup()) break;
+            cur = findParentOfGroup(cur);
+        }
+        return fallback;
+    }
+
     public List<String> getAllTags() {
         Set<String> tags = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
         collectTagsRec(getRootGroup(), tags);
@@ -1104,6 +1125,86 @@ public final class KdbxDatabase {
                 entry.children.remove(i);
             }
         }
+    }
+
+    // ---------- Entry CustomData (cross-app compatible extension metadata) ----------
+    public static final String CUSTOM_DATA_FIELD_ORDER = "lytsovault.field_order";
+
+    public static String getEntryCustomData(XmlNode entry, String key) {
+        if (entry == null || key == null) return "";
+        XmlNode cd = entry.child("CustomData");
+        if (cd == null) return "";
+        for (XmlNode item : cd.childrenNamed("Item")) {
+            if (key.equals(item.childText("Key", ""))) {
+                return item.childText("Value", "");
+            }
+        }
+        return "";
+    }
+
+    public static void setEntryCustomData(XmlNode entry, String key, String value) {
+        if (entry == null || key == null || key.isEmpty()) return;
+        XmlNode cd = entry.child("CustomData");
+        if (value == null || value.isEmpty()) {
+            if (cd == null) return;
+            for (int i = cd.children.size() - 1; i >= 0; i--) {
+                XmlNode item = cd.children.get(i);
+                if ("Item".equals(item.name) && key.equals(item.childText("Key", ""))) {
+                    cd.children.remove(i);
+                }
+            }
+            if (cd.children.isEmpty()) entry.removeChild(cd);
+            return;
+        }
+        if (cd == null) {
+            cd = new XmlNode("CustomData");
+            int histIdx = -1;
+            for (int i = 0; i < entry.children.size(); i++) {
+                if ("History".equals(entry.children.get(i).name)) { histIdx = i; break; }
+            }
+            if (histIdx >= 0) entry.children.add(histIdx, cd);
+            else entry.children.add(cd);
+        }
+        for (XmlNode item : cd.childrenNamed("Item")) {
+            if (key.equals(item.childText("Key", ""))) {
+                item.setChildText("Value", value);
+                return;
+            }
+        }
+        XmlNode item = new XmlNode("Item");
+        item.setChildText("Key", key);
+        item.setChildText("Value", value);
+        cd.children.add(item);
+    }
+
+    public static List<String> getEntryFieldOrder(XmlNode entry) {
+        List<String> out = new ArrayList<String>();
+        String raw = getEntryCustomData(entry, CUSTOM_DATA_FIELD_ORDER);
+        if (raw.isEmpty()) return out;
+        Set<String> seen = new HashSet<String>();
+        for (String line : raw.split("\\r?\\n")) {
+            String k = line.trim();
+            if (!k.isEmpty() && seen.add(k)) out.add(k);
+        }
+        return out;
+    }
+
+    public static void setEntryFieldOrder(XmlNode entry, List<String> orderedKeys) {
+        if (orderedKeys == null || orderedKeys.isEmpty()) {
+            setEntryCustomData(entry, CUSTOM_DATA_FIELD_ORDER, "");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        Set<String> seen = new HashSet<String>();
+        for (String k : orderedKeys) {
+            if (k == null) continue;
+            String trimmed = k.trim();
+            if (!trimmed.isEmpty() && seen.add(trimmed)) {
+                if (sb.length() > 0) sb.append('\n');
+                sb.append(trimmed);
+            }
+        }
+        setEntryCustomData(entry, CUSTOM_DATA_FIELD_ORDER, sb.toString());
     }
 
     public static String getTotpValue(XmlNode entry) {

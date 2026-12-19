@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="entries_count">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <plurals name="groups_count">
+        <item quantity="one">%1$d group</item>
+        <item quantity="other">%1$d groups</item>
+    </plurals>
+    <plurals name="history_versions_count">
+        <item quantity="one">%1$d saved version</item>
+        <item quantity="other">%1$d saved versions</item>
+    </plurals>
+    <plurals name="fields_count">
+        <item quantity="one">%1$d custom field</item>
+        <item quantity="other">%1$d custom fields</item>
+    </plurals>
+    <plurals name="attachments_count">
+        <item quantity="one">%1$d attachment</item>
+        <item quantity="other">%1$d attachments</item>
+    </plurals>
+</resources>

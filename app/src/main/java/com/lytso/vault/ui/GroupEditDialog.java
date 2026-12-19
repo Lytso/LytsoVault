@@ -83,10 +83,7 @@ public final class GroupEditDialog {
         body.addView(topRow, UiKit.matchWrap(0, UiKit.dp(activity, 10)));
 
         body.addView(UiKit.mono(activity, activity.getString(R.string.label_notes), 10.5f, theme.textDim, true));
-        final EditText etNotes = UiKit.input(activity, theme, activity.getString(R.string.hint_notes), false);
-        etNotes.setSingleLine(false);
-        etNotes.setMinLines(2);
-        etNotes.setGravity(Gravity.TOP | Gravity.START);
+        final EditText etNotes = UiKit.multilineInput(activity, theme, activity.getString(R.string.hint_notes), 3, false);
         if (existingGroup != null) etNotes.setText(existingGroup.childText("Notes", ""));
         body.addView(etNotes, UiKit.matchWrap(UiKit.dp(activity, 4), UiKit.dp(activity, 10)));
 
@@ -102,21 +99,29 @@ public final class GroupEditDialog {
         body.addView(cbExpires);
 
         final Button btnExpDate = UiKit.secondaryBtn(activity, theme,
-                expiryMs[0] > 0 ? DateFormat.getDateInstance().format(new Date(expiryMs[0]))
+                UiKit.isSaneExpiry(expiryMs[0]) ? DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(expiryMs[0]))
                         : activity.getString(R.string.btn_pick_date));
         btnExpDate.setOnClickListener(v -> {
-            final Calendar cal = Calendar.getInstance();
-            if (expiryMs[0] > 0) cal.setTimeInMillis(expiryMs[0]);
+            final Calendar cal = UiKit.safeExpiryCalendar(expiryMs[0]);
             UiKit.showDatePicker(activity, theme, cal, (view, y, m, d) -> {
-                cal.set(y, m, d, 23, 59, 59);
-                expiryMs[0] = cal.getTimeInMillis();
-                cbExpires.setChecked(true);
-                btnExpDate.setText(DateFormat.getDateInstance().format(new Date(expiryMs[0])));
+                cal.set(y, m, d);
+                UiKit.showTimePicker(activity, theme, cal, (tp, h, min) -> {
+                    cal.set(Calendar.HOUR_OF_DAY, h);
+                    cal.set(Calendar.MINUTE, min);
+                    cal.set(Calendar.SECOND, 0);
+                    expiryMs[0] = cal.getTimeInMillis();
+                    cbExpires.setChecked(true);
+                    btnExpDate.setText(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(expiryMs[0])));
+                });
             });
         });
         body.addView(btnExpDate, UiKit.matchWrap(UiKit.dp(activity, 4), UiKit.dp(activity, 10)));
 
-        String[] inheritOpts = { "Inherit", "True", "False" };
+        String[] inheritOpts = {
+            activity.getString(R.string.label_inherit),
+            activity.getString(R.string.label_yes),
+            activity.getString(R.string.label_no)
+        };
         body.addView(UiKit.mono(activity, activity.getString(R.string.label_searchable), 10.5f, theme.textDim, true));
         final UiKit.SelectorField spSearch = UiKit.selectorField(activity, theme, inheritOpts,
                 inheritIndex(existingGroup != null ? existingGroup.childText("EnableSearching", "null") : "null"), null);

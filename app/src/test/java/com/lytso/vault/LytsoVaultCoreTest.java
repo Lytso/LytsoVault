@@ -165,6 +165,38 @@ public class LytsoVaultCoreTest {
     }
 
     @Test
+    public void customDataFieldOrderAndGroupInherit() throws Exception {
+        KdbxDatabase db = KdbxDatabase.createNew("OrderTest", false);
+        XmlNode parent = db.createGroup(db.getRootGroup(), "Parent");
+        parent.setChildText("EnableSearching", "False");
+        XmlNode child = db.createGroup(parent, "Child");
+        child.setChildText("EnableSearching", "null");
+        assertFalse(db.resolveEffectiveGroupBool(child, "EnableSearching", true));
+        child.setChildText("EnableSearching", "True");
+        assertTrue(db.resolveEffectiveGroupBool(child, "EnableSearching", false));
+        assertEquals(1, KdbxDatabase.countSubgroupsRec(parent));
+
+        XmlNode e = db.createEntry(child, "Ordered", "u1", "pw1", "https://a.test", "n1\nn2", "t1", "");
+        KdbxDatabase.setEntryString(e, "RecoveryCode", "AAA\nBBB", true);
+        KdbxDatabase.setEntryFieldOrder(e, Arrays.asList("RecoveryCode", "UserName", "Password", "URL", "Notes"));
+        assertEquals(Arrays.asList("RecoveryCode", "UserName", "Password", "URL", "Notes"),
+                KdbxDatabase.getEntryFieldOrder(e));
+
+        byte[] pw = Bytes.utf8("order-pw");
+        KdbxDatabase back = KdbxCodec.read(KdbxCodec.write(db, pw, null), pw, null);
+        XmlNode be = back.findEntryByUuid(e.childText("UUID", ""));
+        assertNotNull(be);
+        assertEquals(Arrays.asList("RecoveryCode", "UserName", "Password", "URL", "Notes"),
+                KdbxDatabase.getEntryFieldOrder(be));
+        assertEquals("AAA\nBBB", KdbxDatabase.getEntryString(be, "RecoveryCode"));
+
+        // Clearing removes CustomData cleanly
+        KdbxDatabase.setEntryFieldOrder(be, null);
+        assertNull(be.child("CustomData"));
+        assertTrue(KdbxDatabase.getEntryFieldOrder(be).isEmpty());
+    }
+
+    @Test
     public void kdbxMergeRespectsTimestampsAndDeletes() {
         KdbxDatabase local = KdbxDatabase.createNew("Vault", false);
         KdbxDatabase remote = KdbxDatabase.createNew("Vault", false);

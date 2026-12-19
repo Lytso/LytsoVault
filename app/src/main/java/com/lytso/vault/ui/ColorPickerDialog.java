@@ -103,11 +103,11 @@ public final class ColorPickerDialog {
         sbS.setOnSeekBarChangeListener(listener);
         sbV.setOnSeekBarChangeListener(listener);
 
-        body.addView(UiKit.mono(activity, "HUE", 10, theme.textDim, true));
+        body.addView(UiKit.mono(activity, activity.getString(R.string.label_color_hue), 10, theme.textDim, true));
         body.addView(sbH);
-        body.addView(UiKit.mono(activity, "SAT", 10, theme.textDim, true));
+        body.addView(UiKit.mono(activity, activity.getString(R.string.label_color_sat), 10, theme.textDim, true));
         body.addView(sbS);
-        body.addView(UiKit.mono(activity, "VAL", 10, theme.textDim, true));
+        body.addView(UiKit.mono(activity, activity.getString(R.string.label_color_val), 10, theme.textDim, true));
         body.addView(sbV);
 
         etHex.addTextChangedListener(new TextWatcher() {

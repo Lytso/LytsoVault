@@ -100,7 +100,7 @@ public final class IconPickerDialog {
                     cb.onIconSelected(id, "");
                 });
                 cell.setOnLongClickListener(v -> {
-                    Toast.makeText(activity, KeePassIcons.nameOf(id), Toast.LENGTH_SHORT).show();
+                    Toast.makeText(activity, KeePassIcons.nameOf(activity, id), Toast.LENGTH_SHORT).show();
                     return true;
                 });
                 grid.addView(cell, lp);
@@ -124,14 +124,14 @@ public final class IconPickerDialog {
                 KeePassIcons.IconView iv = new KeePassIcons.IconView(activity);
                 iv.bindCategory(ci);
                 cell.addView(iv, new LinearLayout.LayoutParams(UiKit.dp(activity, 36), UiKit.dp(activity, 36)));
-                TextView lbl = UiKit.text(activity, KeePassIcons.CATEGORY_NAMES[ci], 10f, theme.textDim, false);
+                TextView lbl = UiKit.text(activity, KeePassIcons.categoryNameOf(activity, ci), 10f, theme.textDim, false);
                 lbl.setGravity(Gravity.CENTER);
                 lbl.setMaxLines(1);
                 cell.addView(lbl, UiKit.matchWrap(UiKit.dp(activity, 3), 0));
                 cell.setOnClickListener(v -> {
                     dlg.dismiss();
                     byte[] png = KeePassIcons.renderCategoryPng(ci, 96);
-                    cb.onCategoryIconSelected(png, KeePassIcons.CATEGORY_NAMES[ci]);
+                    cb.onCategoryIconSelected(png, KeePassIcons.categoryNameOf(activity, ci));
                 });
                 GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
                 lp.width = 0;

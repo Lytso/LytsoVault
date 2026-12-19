@@ -127,6 +127,7 @@
     <string name="theme_emerald">Emerald Vault / Nordic Mint</string>
     <string name="theme_crimson">Crimson Carbon / Rose Stone</string>
     <string name="theme_amber">Solar Amber / Warm Sand</string>
+    <string name="theme_oled">OLED Pure Black / Matte Paper</string>
 
     <string name="cs_cat_status">STATUS &amp; ACTIONS</string>
     <string name="cs_cat_provider">CLOUD PROVIDER</string>
@@ -526,20 +527,141 @@
     <string name="crash_no_browser">No browser found — the report was copied.</string>
     <string name="crash_no_app">No app found to share.</string>
 
-    <string name="about_body">LytsoVault v2.2.1
+    <string name="about_body">LytsoVault v2.3.0
 Pure native Android SDK password vault — zero AndroidX, Material, Kotlin stdlib, OkHttp, Room, or BouncyCastle.
 
+• Single-variant build (com.lytso.vault)
 • KDBX 3.1 / 4.0 / 4.1 lossless &amp; cross-app compatible engine
 • AES-256-CBC, ChaCha20, Twofish-256
 • Argon2id / Argon2d (C/JNI) &amp; AES-KDF + Benchmark
+• Floating edge sidebar (☰) &amp; contextual overflow (⋮)
+• OLED Pure Black + 5 paired soft matte light themes
+• Multiline Notes &amp; custom fields, cross-app field order
+• Device-clock expiry shortcuts (+1w / +1m / +1y)
+• Category &amp; Entry info inspection + didactic History diff
 • Full OTP: TOTP, HOTP, Steam, TimeOtp/HmacOtp
 • User Verification (Fingerprint / PIN / partial master password)
-• 69 unique borderless icons + 16 transparent category icons + attachments
-• Soft matte light themes &amp; themed native dialogs
 • Isolated crash reporter screen
-• AutofillService + Magikeyboard IME
-• Cloud Sync (5 safety locks)
+• AutofillService + Magikeyboard IME + Cloud Sync (5 locks)
 
 GPL-3.0-or-later • Signed by Lytso.
 Argon2 C core adapted under GPL-3.0 / CC0.</string>
+
+    <string name="lang_system">System</string>
+    <string name="size_small">Small</string>
+    <string name="size_medium">Medium</string>
+    <string name="size_large">Large</string>
+    <string name="label_untitled">(untitled)</string>
+    <string name="label_group_fallback">Group</string>
+    <string name="label_override_url">Override URL</string>
+    <string name="label_steam_guard">STEAM GUARD</string>
+    <string name="label_search_badge">Search: \"%1$s\"</string>
+    <string name="label_tag_badge">Tag: %1$s</string>
+    <string name="label_recycle_bin">Recycle Bin</string>
+    <string name="label_templates">Templates</string>
+    <string name="label_readonly_short">Read-only</string>
+    <string name="label_unsaved_short">Unsaved</string>
+    <string name="label_saved_short">Saved</string>
+    <string name="label_keyfile_badge">KEYFILE</string>
+    <string name="label_version_label">LytsoVault v2.3.0</string>
+    <string name="label_about_subtitle">Pure Classic Native Android SDK • Zero Runtime Bloat</string>
+    <string name="label_main_footer">LytsoVault v2.3.0 • KDBX 3.1 / 4.0 / 4.1 • Native SDK</string>
+
+    <string name="label_yes">Yes</string>
+    <string name="label_no">No</string>
+    <string name="label_inherit">Inherit</string>
+    <string name="label_inherit_effective">Inherit (%1$s)</string>
+    <string name="label_last_access">Last access: %1$s</string>
+    <string name="label_usage_count">Usage count: %1$d</string>
+    <string name="label_direct_entries">Direct entries: %1$d</string>
+    <string name="label_recursive_entries">Total entries (with subgroups): %1$d</string>
+    <string name="label_subgroups_count">Subgroups: %1$d</string>
+    <string name="label_expires_never">Never</string>
+    <string name="label_mode_ro">Read-only</string>
+    <string name="label_mode_rw">Read-write</string>
+    <string name="label_comp_gzip">GZip</string>
+    <string name="label_comp_none">None</string>
+    <string name="info_format">Format: KDBX %1$s</string>
+    <string name="info_cipher">Cipher: %1$s</string>
+    <string name="info_kdf_params">KDF: %1$s (rounds=%2$d, mem=%3$d MiB, p=%4$d)</string>
+    <string name="info_kdf_rounds_only">KDF: %1$s (rounds=%2$d)</string>
+    <string name="info_compression">Compression: %1$s</string>
+    <string name="info_entries">Entries: %1$d</string>
+    <string name="info_groups">Groups: %1$d</string>
+    <string name="info_custom_icons">Custom icons: %1$d</string>
+    <string name="info_binaries">Attachments (binaries): %1$d</string>
+    <string name="info_mode">Mode: %1$s</string>
+    <string name="info_attachments">Attachments: %1$d (%2$d KB)</string>
+    <string name="info_custom_fields">Custom fields: %1$d</string>
+    <string name="info_tags">Tags: %1$s</string>
+    <string name="info_notes">Notes: %1$s</string>
+    <string name="btn_copy_uuid">Copy UUID</string>
+    <string name="label_uuid_copied">UUID copied</string>
+
+    <string name="menu_merge_from">Merge from…</string>
+    <string name="menu_merge_data">Merge data</string>
+    <string name="menu_reload_data">Reload data</string>
+    <string name="menu_save_copy_to">Save a copy to…</string>
+    <string name="menu_category_info">Category info</string>
+    <string name="menu_entry_info">Entry info</string>
+    <string name="title_category_info">Category information</string>
+    <string name="title_entry_info">Entry information</string>
+    <string name="sidebar_section_vault">VAULT</string>
+    <string name="sidebar_section_app">APP</string>
+
+    <string name="label_active_version">Active version</string>
+    <string name="label_version_current">Current version (latest)</string>
+    <string name="label_version_history_n">Historical copy #%1$d of %2$d</string>
+    <string name="label_history_banner_title">Previous version #%1$d</string>
+    <string name="label_history_banner_body">The previous version you were using was this state from %1$s.</string>
+    <string name="label_history_item_title">#%1$d • %2$s</string>
+    <string name="label_history_no_diff">Metadata or formatting updated</string>
+    <string name="label_history_changed_title">Title</string>
+    <string name="label_history_changed_user">Username</string>
+    <string name="label_history_changed_pass">Password</string>
+    <string name="label_history_changed_url">URL</string>
+    <string name="label_history_changed_notes">Notes</string>
+    <string name="label_history_changed_otp">OTP</string>
+    <string name="label_history_changed_tags">Tags</string>
+    <string name="label_history_changed_other">Custom fields</string>
+    <string name="label_changed_fields">Changed: %1$s</string>
+    <string name="label_back_to_current">Back to current</string>
+    <string name="btn_restore_version">Restore this version</string>
+    <string name="btn_delete_snapshot">Delete snapshot</string>
+    <string name="label_history_restored">Version restored (previous saved in history)</string>
+
+    <string name="label_field_edit">Edit field</string>
+    <string name="label_field_actions">Field actions</string>
+    <string name="label_field_delete_arm">Mark for deletion</string>
+    <string name="label_field_delete_disarm">Keep field (undo delete)</string>
+    <string name="label_field_delete_armed">Selected for deletion — tap OK to remove, or tap Trash again to keep your edits.</string>
+    <string name="label_field_delete_pending_save">Will be removed when you save</string>
+    <string name="label_field_protect_locked">Unselect Trash to change protection</string>
+    <string name="label_move_up">Move up</string>
+    <string name="label_move_down">Move down</string>
+    <string name="label_field_order_hint">Use ↑ / ↓ to reorder fields safely (other apps keep reading them normally).</string>
+
+    <string name="label_expiry_1w">+1 week</string>
+    <string name="label_expiry_1m">+1 month</string>
+    <string name="label_expiry_1y">+1 year</string>
+    <string name="label_expiry_hint">Shortcuts calculate from your device date and current time.</string>
+
+    <string name="label_templates_empty_explain">Templates let you reuse pre-filled fields for recurring logins. Save any entry as a template from its ⋮ menu, or create your first one right now.</string>
+    <string name="btn_create_first_template">Create first template</string>
+    <string name="btn_manage_templates">Manage Templates folder</string>
+
+    <string name="label_lock_unsaved_confirm">You have unsaved changes. Save before locking?</string>
+    <string name="btn_save_and_lock">Save &amp; lock</string>
+    <string name="btn_lock_discard">Discard &amp; lock</string>
+    <string name="label_copy_saved">Copy saved safely</string>
+    <string name="label_copy_failed">Could not save copy: %1$s</string>
+    <string name="label_color_hue">HUE</string>
+    <string name="label_color_sat">SAT</string>
+    <string name="label_color_val">VAL</string>
+    <string name="label_icon_too_large">Icon file exceeds 512 KB</string>
+    <string name="label_vault_locked_err">Vault is locked</string>
+    <string name="label_open_dst_err">Cannot open destination file</string>
+    <string name="label_default_profile">Primary</string>
+    <string name="label_field_name_required">Enter a field name</string>
+    <string name="label_history_title_prefix">History #%1$d</string>
 </resources>

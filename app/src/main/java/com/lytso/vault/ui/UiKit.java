@@ -14,6 +14,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -30,6 +31,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -42,7 +44,10 @@ import android.widget.TextView;
 
 import com.lytso.vault.R;
 import com.lytso.vault.core.AppPrefs;
+import com.lytso.vault.kdbx.KdbxDatabase;
+import com.lytso.vault.kdbx.XmlNode;
 
+import java.util.Calendar;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
@@ -270,8 +275,14 @@ public final class UiKit {
     public static Context wrapLocale(Context base) {
         try {
             String lang = AppPrefs.getLanguage(base);
-            if (lang == null || lang.isEmpty() || "system".equals(lang)) return base;
-            Locale loc = "pt-rBR".equals(lang) ? new Locale("pt", "BR") : new Locale(lang);
+            Locale loc;
+            if (lang == null || lang.isEmpty() || "system".equals(lang)) {
+                Configuration sysCfg = Resources.getSystem().getConfiguration();
+                loc = Build.VERSION.SDK_INT >= 24 ? sysCfg.getLocales().get(0) : sysCfg.locale;
+                if (loc == null) loc = Locale.getDefault();
+            } else {
+                loc = "pt-rBR".equals(lang) ? new Locale("pt", "BR") : new Locale(lang);
+            }
             Locale.setDefault(loc);
             Configuration cfg = new Configuration(base.getResources().getConfiguration());
             cfg.setLocale(loc);
@@ -279,6 +290,71 @@ public final class UiKit {
         } catch (Throwable e) {
             return base;
         }
+    }
+
+    public static String displayGroupName(Context ctx, KdbxDatabase db, XmlNode group) {
+        if (group == null) return ctx.getString(R.string.label_group_fallback);
+        if (db != null) {
+            if (group == db.getRootGroup()) return ctx.getString(R.string.label_root);
+            String uuid = group.childText("UUID", "");
+            String rawName = group.childText("Name", "");
+            String rbUuid = db.getRecycleBinUuid();
+            if ((rbUuid != null && rbUuid.equals(uuid)) || "Recycle Bin".equalsIgnoreCase(rawName)) {
+                return ctx.getString(R.string.label_recycle_bin);
+            }
+            String tplUuid = db.getTemplatesGroupUuid();
+            if ((tplUuid != null && tplUuid.equals(uuid)) || "Templates".equalsIgnoreCase(rawName)) {
+                return ctx.getString(R.string.label_templates);
+            }
+            if (!rawName.isEmpty()) return rawName;
+        } else {
+            String rawName = group.childText("Name", "");
+            if (!rawName.isEmpty()) return rawName;
+        }
+        return ctx.getString(R.string.label_group_fallback);
+    }
+
+    public static String displayEntryTitle(Context ctx, XmlNode entry) {
+        String t = entry != null ? KdbxDatabase.getEntryString(entry, "Title") : "";
+        return t.isEmpty() ? ctx.getString(R.string.label_untitled) : t;
+    }
+
+    /**
+     * Always reads the live device clock so date/hour/minute match right now.
+     */
+    public static long expiryFromNow(int calendarField, int amount) {
+        Calendar cal = Calendar.getInstance();
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        cal.add(calendarField, amount);
+        return cal.getTimeInMillis();
+    }
+
+    /**
+     * Guards against corrupt/placeholder 1999/2099/2999 timestamps when opening pickers.
+     */
+    public static Calendar safeExpiryCalendar(long epochMs) {
+        Calendar cal = Calendar.getInstance();
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        if (epochMs > 0L) {
+            Calendar probe = Calendar.getInstance();
+            probe.setTimeInMillis(epochMs);
+            int year = probe.get(Calendar.YEAR);
+            if (year >= 2000 && year <= 2090) {
+                return probe;
+            }
+        }
+        cal.add(Calendar.MONTH, 1);
+        return cal;
+    }
+
+    public static boolean isSaneExpiry(long epochMs) {
+        if (epochMs <= 0L) return false;
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(epochMs);
+        int year = c.get(Calendar.YEAR);
+        return year >= 2000 && year <= 2090;
     }
 
     public static int dp(Context ctx, float v) {
@@ -326,27 +402,36 @@ public final class UiKit {
     }
 
     public static LinearLayout topBar(final Activity activity, VaultTheme t, String title, boolean showBack, View trailing) {
-        LinearLayout bar = hbox(activity);
-        bar.setMinimumHeight(dp(activity, 58));
-        bar.setPadding(dp(activity, showBack ? 8 : 18), dp(activity, 12), dp(activity, 14), dp(activity, 12));
-        bar.setBackgroundColor(t.bg);
+        View leading = null;
         if (showBack) {
             VectorIconView back = new VectorIconView(activity, VectorIconView.ICON_BACK, t.text);
-            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(activity, 42), dp(activity, 42));
-            bp.rightMargin = dp(activity, 6);
             back.setPadding(dp(activity, 9), dp(activity, 9), dp(activity, 9), dp(activity, 9));
             back.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     if (isAlive(activity)) activity.onBackPressed();
                 }
             });
-            bar.addView(back, bp);
+            leading = back;
+        }
+        return topBarWithLeading(activity, t, title, leading, trailing);
+    }
+
+    public static LinearLayout topBarWithLeading(final Activity activity, VaultTheme t, String title,
+                                                 View leading, View trailing) {
+        LinearLayout bar = hbox(activity);
+        bar.setMinimumHeight(dp(activity, 58));
+        bar.setPadding(dp(activity, leading != null ? 8 : 18), dp(activity, 10), dp(activity, 10), dp(activity, 10));
+        bar.setBackgroundColor(t.bg);
+        if (leading != null) {
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(activity, 44), dp(activity, 44));
+            bp.rightMargin = dp(activity, 4);
+            bar.addView(leading, bp);
         }
         TextView tv = text(activity, title, 18.5f, t.text, true);
         tv.setSingleLine(true);
         tv.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        tp.rightMargin = dp(activity, 8);
+        tp.rightMargin = dp(activity, 6);
         bar.addView(tv, tp);
         if (trailing != null) bar.addView(trailing);
         return bar;
@@ -392,6 +477,29 @@ public final class UiKit {
         et.setMinimumHeight(dp(ctx, 48));
         et.setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12));
         et.setSingleLine(true);
+        if (monoFont) et.setTypeface(Typeface.MONOSPACE);
+        return et;
+    }
+
+    /**
+     * True multiline input where Enter ALWAYS inserts a newline (Notes, recovery codes, custom fields).
+     */
+    public static EditText multilineInput(Context ctx, VaultTheme t, String hint, int minLines, boolean monoFont) {
+        EditText et = new EditText(ctx);
+        et.setHint(hint);
+        et.setHintTextColor(t.textDim);
+        et.setTextColor(t.text);
+        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+        et.setBackground(t.inputBg(ctx, 12));
+        et.setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12));
+        et.setSingleLine(false);
+        et.setHorizontallyScrolling(false);
+        et.setMaxLines(Integer.MAX_VALUE);
+        et.setMinLines(Math.max(1, minLines));
+        et.setGravity(Gravity.TOP | Gravity.START);
+        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | (monoFont ? InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS : InputType.TYPE_TEXT_FLAG_CAP_SENTENCES));
+        et.setImeOptions(EditorInfo.IME_FLAG_NO_ENTER_ACTION);
         if (monoFont) et.setTypeface(Typeface.MONOSPACE);
         return et;
     }

@@ -359,7 +359,7 @@ public final class SettingsActivity extends Activity {
 
         body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_other)));
         body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_INFO,
-                getString(R.string.set_about), "LytsoVault v2.2.1", theme.textDim,
+                getString(R.string.set_about), getString(R.string.label_version_label), theme.textDim,
                 v -> navigateTo(PANEL_ABOUT)));
     }
 
@@ -383,7 +383,7 @@ public final class SettingsActivity extends Activity {
         body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_readonly_default), "",
                 AppPrefs.isReadOnlyDefault(this), v -> AppPrefs.setReadOnlyDefault(this, v)));
 
-        final String[] langs = { "System", "English", "Português (BR)" };
+        final String[] langs = { getString(R.string.lang_system), "English", "Português (BR)" };
         final String[] langVals = { "system", "en", "pt-rBR" };
         int curLang = 0;
         for (int i = 0; i < langVals.length; i++) if (langVals[i].equals(AppPrefs.getLanguage(this))) curLang = i;
@@ -447,8 +447,6 @@ public final class SettingsActivity extends Activity {
                 AppPrefs.isLockOnScreenOff(this), v -> AppPrefs.setLockOnScreenOff(this, v)));
         body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_lock_back_root), "",
                 AppPrefs.isLockOnBackRoot(this), v -> AppPrefs.setLockOnBackRoot(this, v)));
-        body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_show_lock_btn), "",
-                AppPrefs.showLockButton(this), v -> AppPrefs.setShowLockButton(this, v)));
 
         body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_history)));
         body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_remember_db), "",
@@ -677,7 +675,11 @@ public final class SettingsActivity extends Activity {
             recreateWithPanel(PANEL_APPEARANCE);
         }));
         body.addView(themeRow, UiKit.matchWrap(0, UiKit.dp(this, 10)));
-        String[] brightOpts = { "Follow System", "Dark", "Light" };
+        String[] brightOpts = {
+            getString(R.string.set_bright_system),
+            getString(R.string.set_bright_dark),
+            getString(R.string.set_bright_light)
+        };
         body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_brightness),
                 brightOpts[AppPrefs.getBrightness(this) % 3], 0,
                 v -> UiKit.choiceDialog(this, theme, getString(R.string.pref_brightness), brightOpts,
@@ -686,7 +688,11 @@ public final class SettingsActivity extends Activity {
                             recreateWithPanel(PANEL_APPEARANCE);
                         })));
 
-        String[] sizeOpts = { "Small", "Medium", "Large" };
+        String[] sizeOpts = {
+            getString(R.string.size_small),
+            getString(R.string.size_medium),
+            getString(R.string.size_large)
+        };
         body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_list_size),
                 sizeOpts[AppPrefs.getListTextSize(this) % 3], 0,
                 v -> UiKit.choiceDialog(this, theme, getString(R.string.pref_list_size), sizeOpts,
@@ -1000,14 +1006,14 @@ public final class SettingsActivity extends Activity {
     private String groupNameOrNone(KdbxDatabase db, String uuid) {
         if (uuid == null || uuid.isEmpty() || KdbxDatabase.isZeroUuid(uuid)) return getString(R.string.cs_none);
         XmlNode g = db.findGroupByUuid(uuid);
-        return g != null ? g.childText("Name", "Group") : getString(R.string.cs_none);
+        return g != null ? UiKit.displayGroupName(this, db, g) : getString(R.string.cs_none);
     }
 
     private interface GroupCb { void onPick(XmlNode g); }
     private void pickMetaGroup(KdbxDatabase db, final GroupCb cb) {
         final List<XmlNode> groups = db.getAllGroups();
         String[] names = new String[groups.size()];
-        for (int i = 0; i < groups.size(); i++) names[i] = groups.get(i).childText("Name", "Group");
+        for (int i = 0; i < groups.size(); i++) names[i] = UiKit.displayGroupName(this, db, groups.get(i));
         UiKit.dialog(this, theme).setTitle(R.string.title_pick_group).setItems(names,
                 (d, w) -> cb.onPick(groups.get(w))).show();
     }
@@ -1015,8 +1021,8 @@ public final class SettingsActivity extends Activity {
     // ---------- ABOUT ----------
     private void buildAboutPanel(LinearLayout body) {
         LinearLayout card = UiKit.card(this, theme, false);
-        card.addView(UiKit.text(this, "LytsoVault v2.2.1", 20, theme.text, true));
-        card.addView(UiKit.mono(this, "Pure Classic Native Android SDK • Zero Runtime Bloat", 11.5f, theme.accent, true),
+        card.addView(UiKit.text(this, getString(R.string.label_version_label), 20, theme.text, true));
+        card.addView(UiKit.mono(this, getString(R.string.label_about_subtitle), 11.5f, theme.accent, true),
                 UiKit.matchWrap(UiKit.dp(this, 6), UiKit.dp(this, 12)));
         card.addView(UiKit.text(this, getString(R.string.about_body), 13.5f, theme.textDim, false));
         body.addView(card, UiKit.matchWrap(0, UiKit.dp(this, 12)));
@@ -1096,7 +1102,7 @@ public final class SettingsActivity extends Activity {
                     refreshCurrentPanel();
                 })));
         body.addView(cloudText(getString(R.string.cs_label), cfg.displayName, false, val -> {
-            cfg.displayName = val.isEmpty() ? "Primary" : val; cs.configStore.updateConfig(cfg);
+            cfg.displayName = val.isEmpty() ? getString(R.string.label_default_profile) : val; cs.configStore.updateConfig(cfg);
         }));
         body.addView(cloudText(getString(R.string.cs_remote_path), cfg.remotePath, false, val -> {
             cfg.remotePath = val.isEmpty() ? "vault.kdbx" : val; cs.configStore.updateConfig(cfg);
@@ -1362,7 +1368,7 @@ public final class SettingsActivity extends Activity {
                         KdbxDatabase other = KdbxCodec.read(raw, pwB, null);
                         Bytes.wipe(raw);
                         Bytes.wipe(pwB);
-                        if (VaultSession.database == null) throw new IllegalStateException("Vault locked");
+                        if (VaultSession.database == null) throw new IllegalStateException(getString(R.string.label_vault_locked_err));
                         KdbxMerger.mergeInto(VaultSession.database, other);
                         VaultSession.database.dirty = true;
                         runOnUiThread(() -> {

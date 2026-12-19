@@ -127,6 +127,7 @@
     <string name="theme_emerald">Cofre Esmeralda / Menta Nórdica</string>
     <string name="theme_crimson">Carbono Carmesim / Pedra Rosa</string>
     <string name="theme_amber">Âmbar Solar / Areia Quente</string>
+    <string name="theme_oled">OLED Preto Puro / Papel Fosco</string>
 
     <string name="cs_cat_status">STATUS E AÇÕES</string>
     <string name="cs_cat_provider">PROVEDOR DE NUVEM</string>
@@ -526,20 +527,141 @@
     <string name="crash_no_browser">Nenhum navegador encontrado — o relatório foi copiado.</string>
     <string name="crash_no_app">Nenhum app encontrado para compartilhar.</string>
 
-    <string name="about_body">LytsoVault v2.2.1
+    <string name="about_body">LytsoVault v2.3.0
 Edição nativa pura do Android SDK — zero AndroidX, Material, Kotlin stdlib, OkHttp, Room ou BouncyCastle.
 
+• Versão única (com.lytso.vault)
 • Motor KDBX 3.1 / 4.0 / 4.1 lossless e compatível entre apps
 • AES-256-CBC, ChaCha20, Twofish-256
 • Argon2id / Argon2d (C/JNI) e AES-KDF + Benchmark
+• Menu lateral flutuante (☰) e ações contextuais (⋮)
+• Tema OLED Preto Puro + 5 temas escuros e claros foscos
+• Notas e campos extras multilinha com ordem compatível entre apps
+• Atalhos de expiração usando data e hora do aparelho (+1 sem / +1 mês / +1 ano)
+• Inspeção de Categoria e Entrada + Histórico didático com diferenças
 • OTP completo: TOTP, HOTP, Steam, TimeOtp/HmacOtp
 • Verificação de identidade (Digital / PIN / senha parcial)
-• 69 ícones únicos sem caixa + 16 categorias transparentes + anexos
-• Temas claros foscos e diálogos 100% no tema
 • Tela isolada de relatório de crash
-• AutofillService + Magikeyboard IME
-• Cloud Sync (5 travas de segurança)
+• AutofillService + Magikeyboard IME + Cloud Sync (5 travas)
 
 GPL-3.0-or-later • Assinado por Lytso.
 Núcleo C Argon2 sob GPL-3.0 / CC0.</string>
+
+    <string name="lang_system">Sistema</string>
+    <string name="size_small">Pequeno</string>
+    <string name="size_medium">Médio</string>
+    <string name="size_large">Grande</string>
+    <string name="label_untitled">(sem título)</string>
+    <string name="label_group_fallback">Grupo</string>
+    <string name="label_override_url">URL substituta</string>
+    <string name="label_steam_guard">STEAM GUARD</string>
+    <string name="label_search_badge">Busca: \"%1$s\"</string>
+    <string name="label_tag_badge">Etiqueta: %1$s</string>
+    <string name="label_recycle_bin">Lixeira</string>
+    <string name="label_templates">Modelos</string>
+    <string name="label_readonly_short">Somente leitura</string>
+    <string name="label_unsaved_short">Não salvo</string>
+    <string name="label_saved_short">Salvo</string>
+    <string name="label_keyfile_badge">CHAVE</string>
+    <string name="label_version_label">LytsoVault v2.3.0</string>
+    <string name="label_about_subtitle">Android SDK Nativo Clássico • Zero Peso Extra</string>
+    <string name="label_main_footer">LytsoVault v2.3.0 • KDBX 3.1 / 4.0 / 4.1 • SDK Nativo</string>
+
+    <string name="label_yes">Sim</string>
+    <string name="label_no">Não</string>
+    <string name="label_inherit">Herdar</string>
+    <string name="label_inherit_effective">Herdar (%1$s)</string>
+    <string name="label_last_access">Último acesso: %1$s</string>
+    <string name="label_usage_count">Usos: %1$d</string>
+    <string name="label_direct_entries">Entradas diretas: %1$d</string>
+    <string name="label_recursive_entries">Total de entradas (com subgrupos): %1$d</string>
+    <string name="label_subgroups_count">Subgrupos: %1$d</string>
+    <string name="label_expires_never">Nunca</string>
+    <string name="label_mode_ro">Somente leitura</string>
+    <string name="label_mode_rw">Leitura e escrita</string>
+    <string name="label_comp_gzip">GZip</string>
+    <string name="label_comp_none">Nenhuma</string>
+    <string name="info_format">Formato: KDBX %1$s</string>
+    <string name="info_cipher">Cifra: %1$s</string>
+    <string name="info_kdf_params">KDF: %1$s (rodadas=%2$d, mem=%3$d MiB, p=%4$d)</string>
+    <string name="info_kdf_rounds_only">KDF: %1$s (rodadas=%2$d)</string>
+    <string name="info_compression">Compressão: %1$s</string>
+    <string name="info_entries">Entradas: %1$d</string>
+    <string name="info_groups">Grupos: %1$d</string>
+    <string name="info_custom_icons">Ícones personalizados: %1$d</string>
+    <string name="info_binaries">Anexos (binários): %1$d</string>
+    <string name="info_mode">Modo: %1$s</string>
+    <string name="info_attachments">Anexos: %1$d (%2$d KB)</string>
+    <string name="info_custom_fields">Campos extras: %1$d</string>
+    <string name="info_tags">Etiquetas: %1$s</string>
+    <string name="info_notes">Notas: %1$s</string>
+    <string name="btn_copy_uuid">Copiar UUID</string>
+    <string name="label_uuid_copied">UUID copiado</string>
+
+    <string name="menu_merge_from">Mesclar de…</string>
+    <string name="menu_merge_data">Mesclar dados</string>
+    <string name="menu_reload_data">Recarregar dados</string>
+    <string name="menu_save_copy_to">Salvar uma cópia em…</string>
+    <string name="menu_category_info">Informações da categoria</string>
+    <string name="menu_entry_info">Informações da entrada</string>
+    <string name="title_category_info">Informações da categoria</string>
+    <string name="title_entry_info">Informações da entrada</string>
+    <string name="sidebar_section_vault">COFRE</string>
+    <string name="sidebar_section_app">APLICATIVO</string>
+
+    <string name="label_active_version">Versão ativa</string>
+    <string name="label_version_current">Versão atual (mais recente)</string>
+    <string name="label_version_history_n">Cópia histórica #%1$d de %2$d</string>
+    <string name="label_history_banner_title">Versão anterior #%1$d</string>
+    <string name="label_history_banner_body">A versão anterior que você estava usando era este estado de %1$s.</string>
+    <string name="label_history_item_title">#%1$d • %2$s</string>
+    <string name="label_history_no_diff">Metadados ou formatação alterados</string>
+    <string name="label_history_changed_title">Título</string>
+    <string name="label_history_changed_user">Usuário</string>
+    <string name="label_history_changed_pass">Senha</string>
+    <string name="label_history_changed_url">URL</string>
+    <string name="label_history_changed_notes">Notas</string>
+    <string name="label_history_changed_otp">OTP</string>
+    <string name="label_history_changed_tags">Etiquetas</string>
+    <string name="label_history_changed_other">Campos extras</string>
+    <string name="label_changed_fields">Alterado: %1$s</string>
+    <string name="label_back_to_current">Voltar para atual</string>
+    <string name="btn_restore_version">Restaurar esta versão</string>
+    <string name="btn_delete_snapshot">Apagar snapshot</string>
+    <string name="label_history_restored">Versão restaurada (a anterior foi salva no histórico)</string>
+
+    <string name="label_field_edit">Editar campo</string>
+    <string name="label_field_actions">Ações do campo</string>
+    <string name="label_field_delete_arm">Marcar para excluir</string>
+    <string name="label_field_delete_disarm">Manter campo (desfazer exclusão)</string>
+    <string name="label_field_delete_armed">Selecionado para exclusão — toque em OK para remover, ou toque na lixeira de novo para manter suas edições.</string>
+    <string name="label_field_delete_pending_save">Será removido ao salvar</string>
+    <string name="label_field_protect_locked">Desmarque a lixeira para alterar a proteção</string>
+    <string name="label_move_up">Mover para cima</string>
+    <string name="label_move_down">Mover para baixo</string>
+    <string name="label_field_order_hint">Use ↑ / ↓ para reordenar os campos (outros apps continuam lendo normalmente).</string>
+
+    <string name="label_expiry_1w">+1 semana</string>
+    <string name="label_expiry_1m">+1 mês</string>
+    <string name="label_expiry_1y">+1 ano</string>
+    <string name="label_expiry_hint">Os atalhos calculam a partir da data e hora atuais do aparelho.</string>
+
+    <string name="label_templates_empty_explain">Modelos permitem reutilizar campos prontos em logins parecidos. Salve qualquer entrada como modelo pelo menu ⋮ dela ou crie o primeiro agora.</string>
+    <string name="btn_create_first_template">Criar primeiro modelo</string>
+    <string name="btn_manage_templates">Abrir pasta de Modelos</string>
+
+    <string name="label_lock_unsaved_confirm">Há alterações não salvas. Deseja salvar antes de bloquear?</string>
+    <string name="btn_save_and_lock">Salvar e bloquear</string>
+    <string name="btn_lock_discard">Descartar e bloquear</string>
+    <string name="label_copy_saved">Cópia salva com segurança</string>
+    <string name="label_copy_failed">Não foi possível salvar a cópia: %1$s</string>
+    <string name="label_color_hue">MATIZ</string>
+    <string name="label_color_sat">SAT</string>
+    <string name="label_color_val">BRILHO</string>
+    <string name="label_icon_too_large">O ícone excede 512 KB</string>
+    <string name="label_vault_locked_err">Cofre bloqueado</string>
+    <string name="label_open_dst_err">Não foi possível abrir o arquivo de destino</string>
+    <string name="label_default_profile">Principal</string>
+    <string name="label_field_name_required">Informe um nome para o campo</string>
+    <string name="label_history_title_prefix">Histórico #%1$d</string>
 </resources>

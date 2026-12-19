@@ -279,6 +279,28 @@ public final class VaultSession {
         }
     }
 
+    public static void saveCopyToUri(Context ctx, Uri targetUri) throws Exception {
+        synchronized (IO_LOCK) {
+            KdbxDatabase db;
+            byte[] pw;
+            byte[] kf;
+            synchronized (STATE_LOCK) {
+                db = database;
+                pw = passwordUtf8 != null ? Arrays.copyOf(passwordUtf8, passwordUtf8.length) : null;
+                kf = keyfile32 != null ? Arrays.copyOf(keyfile32, keyfile32.length) : null;
+            }
+            if (db == null) throw new IllegalStateException("Vault is locked");
+            byte[] encoded = KdbxCodec.write(db, pw, kf);
+            Bytes.wipe(pw);
+            Bytes.wipe(kf);
+            try {
+                writeToUri(ctx, targetUri, encoded);
+            } finally {
+                Bytes.wipe(encoded);
+            }
+        }
+    }
+
     public static void saveAs(Context ctx, Uri targetUri, String newLabel) throws Exception {
         synchronized (IO_LOCK) {
             KdbxDatabase db;

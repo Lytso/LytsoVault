@@ -47,7 +47,7 @@ jobs:
           fi
 
       - name: Run Core Crypto, KDBX & Cloud Sync Unit Tests
-        run: ./gradlew :app:testLibreDebugUnitTest --no-daemon
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Cross-App KDBX 4.1 & 3.1 Interop Test (Real Argon2id C/JNI + keepassxc-cli + pykeepass)
         run: |
@@ -109,6 +109,8 @@ jobs:
                   db4.addAttachment(added, "new.bin", Bytes.utf8("lytso-attachment-data"), true);
                   db4.pushHistory(added);
                   KdbxDatabase.setEntryString(added, "Password", "updated-pass-777", true);
+                  KdbxDatabase.setEntryString(added, "RecoveryCode", "LINE1\nLINE2\nLINE3", true);
+                  KdbxDatabase.setEntryFieldOrder(added, Arrays.asList("RecoveryCode", "UserName", "Password", "URL", "Notes"));
                   Files.write(Paths.get(dir, "out_v41.kdbx"), KdbxCodec.write(db4, pw, null));
 
                   // 2. Fresh KDBX 4.1 Argon2id + AES-256, ChaCha20, Twofish-256
@@ -178,6 +180,10 @@ jobs:
           e_add = kp.find_entries(title="AddedByLytso", first=True)
           assert e_add is not None and e_add.password == "updated-pass-777", f"AddedByLytso mismatch: {e_add}"
           assert e_add.history and e_add.history[0].password == "p@ss<>&\"'123", f"History mismatch: {e_add.history[0].password}"
+          assert e_add.get_custom_property("RecoveryCode") == "LINE1\nLINE2\nLINE3", "Multiline custom field mismatch!"
+          # Verify CustomData lytsovault.field_order round-trips cleanly & keeps standard XML compatibility
+          assert "lytsovault.field_order" in e_add.custom_data, f"Missing CustomData field_order: {e_add.custom_data}"
+          assert e_add.custom_data["lytsovault.field_order"].splitlines()[0] == "RecoveryCode", f"Order wrong: {e_add.custom_data}"
           icons = custom_icon_pngs(kp)
           assert len(icons) >= 1 and icons[0].startswith(b"\x89PNG\r\n\x1a\n"), f"CustomIcon PNG invalid: {len(icons)}"
           assert len(e_add.attachments) == 1 and e_add.attachments[0].data == b"lytso-attachment-data", "Attachment mismatch!"
@@ -209,27 +215,25 @@ jobs:
           print("ALL CROSS-APP INTEROP CHECKS (keepassxc-cli + pykeepass + real Argon2id C/JNI) PASSED 100%!")
           PY
 
-      - name: Build Debug and Release APKs (libre & free)
-        run: ./gradlew :app:assembleLibreDebug :app:assembleFreeDebug :app:assembleLibreRelease :app:assembleFreeRelease --no-daemon
+      - name: Build Debug and Release APKs
+        run: ./gradlew :app:assembleDebug :app:assembleRelease --no-daemon
 
       - name: Collect APKs, checksums and REAL size audit
         run: |
           mkdir -p dist
-          VER="${GITHUB_REF_NAME:-v2.2.1}"
-          cp app/build/outputs/apk/libre/debug/*.apk "dist/LytsoVault-${VER}-libre-debug.apk"
-          cp app/build/outputs/apk/free/debug/*.apk "dist/LytsoVault-${VER}-free-debug.apk"
-          cp app/build/outputs/apk/libre/release/*.apk "dist/LytsoVault-${VER}-libre-release.apk"
-          cp app/build/outputs/apk/free/release/*.apk "dist/LytsoVault-${VER}-free-release.apk"
+          VER="${GITHUB_REF_NAME:-v2.3.0}"
+          cp app/build/outputs/apk/debug/*.apk "dist/LytsoVault-${VER}-debug.apk"
+          cp app/build/outputs/apk/release/*.apk "dist/LytsoVault-${VER}-release.apk"
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
           ls -lh dist/
           cat dist/SHA256SUMS.txt
           python3 - <<'PY' > dist/SIZE_REPORT.txt
           import zipfile, os
           from collections import defaultdict
-          p = f"dist/LytsoVault-{os.environ.get('VER','v2.2.1')}-libre-release.apk"
+          p = f"dist/LytsoVault-{os.environ.get('VER','v2.3.0')}-release.apk"
           if not os.path.exists(p):
               import glob
-              p = sorted(glob.glob("dist/*-libre-release.apk"))[0]
+              p = sorted(glob.glob("dist/*-release.apk"))[0]
           print(f"APK file size: {os.path.getsize(p):,} B ({os.path.getsize(p)/1024:.1f} KB)")
           buckets = defaultdict(lambda: [0, 0, 0])
           with zipfile.ZipFile(p) as z:
@@ -261,16 +265,19 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.0.0' }}
-          name: LytsoVault ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.2.1' }} (Native Zero-Bloat)
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.3.0' }}
+          name: LytsoVault ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.3.0' }} (Native Zero-Bloat)
           draft: false
           prerelease: false
           files: dist/*
           body: |
-            **LytsoVault** — pure native Android SDK edition (zero AndroidX, Material, Kotlin stdlib, OkHttp, WorkManager, Room, Joda-Time, nbvcxz, or BouncyCastle in runtime).
+            **LytsoVault** — single-variant (`com.lytso.vault`) pure native Android SDK edition (zero AndroidX, Material, Kotlin stdlib, OkHttp, WorkManager, Room, Joda-Time, nbvcxz, or BouncyCastle in runtime).
 
-            - Lossless KDBX 3.1 / 4.0 / 4.1 engine (AES-256-CBC, ChaCha20, Twofish-256, Argon2id/Argon2d C/JNI, AES-KDF, Salsa20/ChaCha20 inner streams, XML v1/v2 keyfiles)
-            - All 5 Cloud Sync safety locks (S3/R2/MinIO, WebDAV, Google Drive `drive.file`, Keystore AES-256-GCM secrets, `JobScheduler`)
-            - 5 paired Swiss-Terminal themes, live Canvas TOTP ring & entropy meter, native `BiometricPrompt`, `AutofillService`, `en` + `pt-rBR`
-            - Previous heavy fork preserved on branch `legacy-v1.1` / tag `v1.1.0`
+            - Floating rounded edge sidebar (`☰` + left-edge drag) with safe thumb-zone Lock, Merge, Save Copy, Settings & About; opposite `⋮` contextual menu
+            - Exact background-on-Back behavior at root group (`moveTaskToBack`, never silently auto-saves on Back)
+            - OLED Pure Black theme (6 paired dark/matte-light palettes) & solid geometric gear/menu/tag-action icons
+            - 100% EN / PT-BR localization with plurals, icon/category arrays, dynamic System language restore & localized special groups
+            - Multiline Notes & custom fields, device-clock expiry shortcuts (`+1w`/`+1m`/`+1y`), cross-app safe field reordering via `Entry/CustomData` (`lytsovault.field_order`), 2-stage Trash delete
+            - Category & Entry info inspection, didactic numbered History preview with changed-field diff, streamlined Templates creation flow
+            - Lossless KDBX 3.1 / 4.0 / 4.1 engine + 5-lock Cloud Sync + real `libargon2.so` / `keepassxc-cli` / `pykeepass` CI verification
             - Signed by **Lytso** (GPL-3.0). Signing mode: `${{ steps.keystore.outputs.mode }}`.

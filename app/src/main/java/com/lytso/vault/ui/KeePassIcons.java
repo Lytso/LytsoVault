@@ -99,6 +99,22 @@ public final class KeePassIcons {
         return (id >= 0 && id < NAMES.length) ? NAMES[id] : "Key";
     }
 
+    public static String nameOf(Context ctx, int id) {
+        try {
+            String[] arr = ctx.getResources().getStringArray(com.lytso.vault.R.array.icon_names);
+            if (id >= 0 && id < arr.length) return arr[id];
+        } catch (Throwable ignored) {}
+        return nameOf(id);
+    }
+
+    public static String categoryNameOf(Context ctx, int catIdx) {
+        try {
+            String[] arr = ctx.getResources().getStringArray(com.lytso.vault.R.array.category_names);
+            if (catIdx >= 0 && catIdx < arr.length) return arr[catIdx];
+        } catch (Throwable ignored) {}
+        return (catIdx >= 0 && catIdx < CATEGORY_NAMES.length) ? CATEGORY_NAMES[catIdx] : "";
+    }
+
     public static int hueOf(int id, boolean isDark) {
         int[] table = isDark ? DARK_HUES : LIGHT_HUES;
         return (id >= 0 && id < table.length) ? table[id] : table[0];

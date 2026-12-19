@@ -185,7 +185,7 @@ public final class MainActivity extends Activity {
                     boolean isDefault = r.uri.equals(defaultUri);
                     String title = (isDefault ? "★ " : "") + r.label;
                     String sub = (fastExists ? df.format(new Date(r.lastOpened)) : getString(R.string.label_file_missing))
-                            + (r.keyfileUri.isEmpty() ? "" : " • KEYFILE");
+                            + (r.keyfileUri.isEmpty() ? "" : " • " + getString(R.string.label_keyfile_badge));
                     LinearLayout row = UiKit.actionRow(this, theme,
                             isDefault ? VectorIconView.ICON_STAR : VectorIconView.ICON_KEY,
                             title, sub, fastExists ? (isDefault ? theme.warn : theme.accent) : theme.danger,
@@ -206,7 +206,7 @@ public final class MainActivity extends Activity {
         }
 
         // Default footer info
-        TextView foot = UiKit.mono(this, "LytsoVault v2.2.1 • KDBX 3.1 / 4.0 / 4.1 • Native SDK",
+        TextView foot = UiKit.mono(this, getString(R.string.label_main_footer),
                 9.5f, theme.textDim, false);
         foot.setPadding(UiKit.dp(this, 2), UiKit.dp(this, 16), 0, 0);
         body.addView(foot);
@@ -315,7 +315,7 @@ public final class MainActivity extends Activity {
                     try {
                         byte[] encoded = KdbxCodec.write(db, pwBytes, null);
                         OutputStream os = getContentResolver().openOutputStream(uri, "wt");
-                        if (os == null) throw new IllegalStateException("Cannot open destination URI");
+                        if (os == null) throw new IllegalStateException(getString(R.string.label_open_dst_err));
                         os.write(encoded);
                         os.flush();
                         os.close();

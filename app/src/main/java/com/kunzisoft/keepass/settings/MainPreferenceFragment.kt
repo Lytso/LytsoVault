@@ -20,6 +20,7 @@
 package com.kunzisoft.keepass.settings
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
@@ -31,6 +32,7 @@ import androidx.preference.PreferenceFragmentCompat
 import com.kunzisoft.keepass.R
 import com.kunzisoft.keepass.database.ContextualDatabase
 import com.kunzisoft.keepass.viewmodels.DatabaseViewModel
+import com.lytso.vault.cloudsync.ui.CloudSyncSettingsActivity
 import kotlinx.coroutines.launch
 
 class MainPreferenceFragment : PreferenceFragmentCompat() {
@@ -79,6 +81,13 @@ class MainPreferenceFragment : PreferenceFragmentCompat() {
         setPreferencesFromResource(R.xml.preferences, rootKey)
 
         // add listeners for non-default actions
+        findPreference<Preference>(getString(R.string.settings_cloud_sync_key))?.apply {
+            onPreferenceClickListener = Preference.OnPreferenceClickListener {
+                startActivity(Intent(requireContext(), CloudSyncSettingsActivity::class.java))
+                true
+            }
+        }
+
         findPreference<Preference>(getString(R.string.settings_app_key))?.apply {
             onPreferenceClickListener = Preference.OnPreferenceClickListener {
                 mCallback?.onNestedPreferenceSelected(NestedSettingsFragment.Screen.APPLICATION)

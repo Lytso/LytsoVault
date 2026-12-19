@@ -15,7 +15,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "KeePassDX"
+rootProject.name = "LytsoVault"
 include(":app")
 include(":database")
 include(":crypto")

@@ -22,6 +22,12 @@
 	<PreferenceCategory
 		android:title="@string/application">
 		<Preference
+			android:key="@string/settings_cloud_sync_key"
+			android:title="@string/cloud_sync_title"
+			android:icon="@drawable/ic_cloud_sync_24dp"
+			android:summary="@string/cloud_sync_summary"
+			android:persistent="false" />
+		<Preference
             android:key="@string/settings_app_key"
             android:title="@string/menu_app_settings"
 			android:icon="@drawable/prefs_phone_android_24dp"

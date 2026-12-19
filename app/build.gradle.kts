@@ -17,14 +17,14 @@ android {
     val credManagerPackage = "com.android.credentialmanager"
 
     defaultConfig {
-        applicationId = "com.kunzisoft.keepass"
-        minSdk = 19
+        applicationId = "com.lytso.vault"
+        minSdk = 23
         targetSdk = 36
-        versionCode = 46200
-        versionName = "4.6.2"
+        versionCode = 10000
+        versionName = "1.0.0"
         multiDexEnabled = true
 
-        testApplicationId = "com.kunzisoft.keepass.tests"
+        testApplicationId = "com.lytso.vault.tests"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "GOOGLE_PLAY_SERVICES_PACKAGE", "\"$gmsPackage\"")
@@ -36,9 +36,22 @@ android {
         manifestPlaceholders["credentialManagerPackage"] = credManagerPackage
     }
 
+    signingConfigs {
+        val ksPath = System.getenv("LYTSO_KEYSTORE_PATH")
+        if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
+            create("release") {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("LYTSO_KEYSTORE_PASS") ?: ""
+                keyAlias = System.getenv("LYTSO_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("LYTSO_KEY_PASS") ?: ""
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -90,7 +103,7 @@ android {
                     "\"KeepassDXStyle_Dynamic_Night\"}"
             )
             buildConfigField("String[]", "ICON_PACKS_DISABLED", "{}")
-            manifestPlaceholders["googleAndroidBackupAPIKey"] = "AEdPqrEAAAAIbRfbV8fHLItXo8OcHwrO0sSNblqhPwkc0DPTqg"
+            manifestPlaceholders["googleAndroidBackupAPIKey"] = "unused"
         }
     }
 
@@ -164,11 +177,16 @@ dependencies {
     // Credentials
     implementation(libs.nbvcxz)
     implementation(libs.androidx.credentials)
+    // Cloud Sync (LytsoVault)
+    implementation(libs.okhttp)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.browser)
     // Modules import
     implementation(project(":database"))
     implementation(project(":icon-pack"))
     // Tests
     testImplementation(libs.junit)
+    testImplementation(libs.org.json)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.runner)

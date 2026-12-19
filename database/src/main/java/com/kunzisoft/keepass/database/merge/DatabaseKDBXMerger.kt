@@ -581,7 +581,7 @@ class DatabaseKDBXMerger(private var database: DatabaseKDBX) {
                     // Update the current group location to the verified one
                     database.removeGroupFrom(group, group.parent)
                     database.addGroupTo(group, parentGroupToMerge)
-                } else if (group.lastModificationTime.isAfter(group.lastModificationTime)) {
+                } else if (group.lastModificationTime.isAfter(groupToMerge.lastModificationTime)) {
                     // Don't touch the location
                 } else if (group.lastModificationTime.isEquals(groupToMerge.lastModificationTime)) {
                     // If it's the same modification time, simply move group to the right location

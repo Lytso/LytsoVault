@@ -31,6 +31,8 @@ import com.kunzisoft.keepass.tasks.ProgressTaskUpdater
 import com.kunzisoft.keepass.utils.AppUtil.getLimits
 import com.kunzisoft.keepass.utils.clear
 import com.kunzisoft.keepass.utils.getUriOutputStream
+import com.lytso.vault.cloudsync.AtomicVaultStorage
+import com.lytso.vault.cloudsync.CloudSyncManager
 import java.io.File
 
 open class SaveDatabaseRunnable(
@@ -63,19 +65,49 @@ open class SaveDatabaseRunnable(
             try {
                 val contentResolver = context.contentResolver
                 mMasterCredential = mainCredential?.toMasterCredential(contentResolver)
-                // Build temp database file to avoid file corruption if error
-                database.saveData(
-                    cacheFile = File.createTempFile("db_", ".tmp", context.cacheDir),
-                    databaseOutputStream = {
-                        contentResolver.getUriOutputStream(databaseCopyUri ?: database.fileUri)
-                    },
-                    masterCredential = mMasterCredential,
-                    challengeResponseRetriever = cachingRetriever,
-                    limits = context.getLimits()
-                )
-                // Indicate data was saved only if it's not a new location
-                if (databaseCopyUri == null) {
+                val syncManager = CloudSyncManager.getInstance(context)
+                val managedConfig = if (databaseCopyUri == null) {
+                    syncManager.findConfigForUri(database.fileUri)
+                } else null
+
+                if (managedConfig != null) {
+                    // Safety Locks #3 & #4: stage -> fsync -> SHA-256 verify -> snapshot(5) -> atomic rename
+                    val activeFile = syncManager.managedVaultFile(managedConfig.vaultId, managedConfig.localFileName)
+                    val stageFile = File(activeFile.parentFile, "${activeFile.name}.stage.tmp")
+                    try {
+                        database.saveData(
+                            cacheFile = File.createTempFile("db_", ".tmp", context.cacheDir),
+                            databaseOutputStream = { stageFile.outputStream() },
+                            masterCredential = mMasterCredential,
+                            challengeResponseRetriever = cachingRetriever,
+                            limits = context.getLimits()
+                        )
+                        AtomicVaultStorage.copyFileAtomically(
+                            sourceFile = stageFile,
+                            targetFile = activeFile,
+                            snapshotRingBuffer = syncManager.snapshotsFor(managedConfig.vaultId),
+                            snapshotReason = "pre-save",
+                            requireKeePassHeader = true
+                        )
+                    } finally {
+                        if (stageFile.exists()) stageFile.delete()
+                    }
                     database.indicateUpToDateData()
+                } else {
+                    // Build temp database file to avoid file corruption if error
+                    database.saveData(
+                        cacheFile = File.createTempFile("db_", ".tmp", context.cacheDir),
+                        databaseOutputStream = {
+                            contentResolver.getUriOutputStream(databaseCopyUri ?: database.fileUri)
+                        },
+                        masterCredential = mMasterCredential,
+                        challengeResponseRetriever = cachingRetriever,
+                        limits = context.getLimits()
+                    )
+                    // Indicate data was saved only if it's not a new location
+                    if (databaseCopyUri == null) {
+                        database.indicateUpToDateData()
+                    }
                 }
             } catch (e: DatabaseException) {
                 setError(e)
@@ -87,6 +119,18 @@ open class SaveDatabaseRunnable(
 
     override fun onFinishRun() {
         // Need to call super.onFinishRun() in child class
+        val shouldAutoSync = result.isSuccess && save && databaseCopyUri == null
+        if (shouldAutoSync) {
+            val hwSnapshot = cachedHardwareResponse?.copyOf()
+            val syncRetriever: (HardwareKey, ByteArray?) -> ByteArray = { hw, seed ->
+                hwSnapshot ?: challengeResponseRetriever(hw, seed)
+            }
+            CloudSyncManager.getInstance(context).onDatabaseSaved(
+                fileUri = database.fileUri,
+                database = database,
+                challengeResponseRetriever = syncRetriever
+            )
+        }
         mMasterCredential?.clear()
         cachedHardwareResponse?.clear()
         afterSaveDatabase?.invoke(result)

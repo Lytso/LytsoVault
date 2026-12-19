@@ -699,6 +699,70 @@ open class Database {
         }
     }
 
+    /**
+     * Merges [localFile] and [remoteFile] inside isolated Database instances using the
+     * currently unlocked KDBX master/composite key, without mutating the active UI database.
+     */
+    fun mergeFilesUsingCurrentKey(
+        localFile: File,
+        remoteFile: File,
+        outputFile: File,
+        challengeResponseRetriever: (HardwareKey, ByteArray?) -> ByteArray,
+        limits: Limits
+    ): Result<Unit> {
+        val currentKdbx = mDatabaseKDBX
+            ?: return Result.failure(IllegalStateException("Auto-merge requires an unlocked KDBX database"))
+        val localCopy = DatabaseKDBX()
+        val remoteCopy = DatabaseKDBX()
+        val tempOut = File(outputFile.parentFile ?: localFile.parentFile, "${outputFile.name}.kdbxtmp")
+        return try {
+            localFile.inputStream().use { input ->
+                DatabaseInputKDBX(localCopy).apply {
+                    setLimits(limits)
+                    setMethodToCheckMemoryForBinary { memoryWanted ->
+                        limits.isMemorySufficientForBinary(memoryWanted)
+                    }
+                }.openDatabase(input, null) {
+                    localCopy.copyMasterKeyFrom(currentKdbx)
+                }
+            }
+            remoteFile.inputStream().use { input ->
+                DatabaseInputKDBX(remoteCopy).apply {
+                    setLimits(limits)
+                    setMethodToCheckMemoryForBinary { memoryWanted ->
+                        limits.isMemorySufficientForBinary(memoryWanted)
+                    }
+                }.openDatabase(input, null) {
+                    remoteCopy.copyMasterKeyFrom(currentKdbx)
+                }
+            }
+            val merger = DatabaseKDBXMerger(localCopy).apply {
+                this.isRAMSufficient = { memoryWanted ->
+                    limits.isMemorySufficientForBinary(memoryWanted)
+                }
+            }
+            merger.merge(remoteCopy)
+            tempOut.outputStream().use { out ->
+                DatabaseOutputKDBX(localCopy).writeDatabase(out) {
+                    localCopy.deriveCompositeKey(challengeResponseRetriever)
+                }
+                out.flush()
+            }
+            if (outputFile.exists()) outputFile.delete()
+            if (!tempOut.renameTo(outputFile)) {
+                tempOut.copyTo(outputFile, overwrite = true)
+                tempOut.delete()
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            if (tempOut.exists()) tempOut.delete()
+            Result.failure(e)
+        } finally {
+            localCopy.clearAndClose()
+            remoteCopy.clearAndClose()
+        }
+    }
+
     @Throws(DatabaseInputException::class)
     fun reloadData(
         databaseStream: InputStream,

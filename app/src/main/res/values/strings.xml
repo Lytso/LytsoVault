@@ -91,9 +91,9 @@
     <string name="decrypting_db">Decrypting database content…</string>
     <string name="default_checkbox">Use as default database</string>
     <string name="digits">Digits</string>
-    <string name="html_about_licence">KeePassDX © %1$d Kunzisoft is &lt;strong&gt;open source&lt;/strong&gt;, &lt;strong&gt;without advertising&lt;/strong&gt;, &lt;strong&gt;independent&lt;/strong&gt; and maintained entirely by &lt;strong&gt;voluntary&lt;/strong&gt; development.
-\nIt is provided as is, under &lt;strong&gt;GPLv3&lt;/strong&gt; license, without any warranty.</string>
-    <string name="html_about_privacy">&lt;strong&gt;No user data is retrieved&lt;/strong&gt;, this application does not connect to any server, works only locally and fully respects the privacy of users.</string>
+    <string name="html_about_licence">LytsoVault © %1$d Lytso — forked from KeePassDX (Kunzisoft) and KeePassDroid (Brian Pellin) under &lt;strong&gt;GPLv3&lt;/strong&gt;.
+\nIt is &lt;strong&gt;open source&lt;/strong&gt;, &lt;strong&gt;without advertising&lt;/strong&gt;, and provided as is without any warranty.</string>
+    <string name="html_about_privacy">Your vault stays encrypted locally and is only transmitted over HTTPS to the cloud endpoint &lt;strong&gt;you explicitly configure&lt;/strong&gt; (S3/R2, WebDAV, or Google Drive with &lt;code&gt;drive.file&lt;/code&gt;). No telemetry or third-party servers are used.</string>
     <string name="html_about_contribution">In order to &lt;strong&gt;keep our freedom&lt;/strong&gt;, &lt;strong&gt;fix bugs&lt;/strong&gt;, &lt;strong&gt;add features&lt;/strong&gt; and &lt;strong&gt;to be always active&lt;/strong&gt;, we count on your &lt;strong&gt;contribution&lt;/strong&gt;.</string>
     <string name="html_about_get_keepro">By purchasing &lt;strong&gt;KeePro Support&lt;/strong&gt;, you directly fund continued active development, future features, and unlock optional visual styles.</string>
     <string name="entry_accessed">Accessed</string>
@@ -460,7 +460,7 @@
     <string name="passkeys_backup_state_summary">Indicate that credentials are backed up and protected against the loss of a single device</string>
     <string name="autofill">Autofill</string>
     <string name="credential_provider_service_subtitle">Passkeys, Autofill credential provider</string>
-    <string name="autofill_sign_in_prompt">Sign in with KeePassDX</string>
+    <string name="autofill_sign_in_prompt">Sign in with LytsoVault</string>
     <string name="autofill_explanation_summary">Configure autofilling to quickly fill out forms in other apps</string>
     <string name="autofill_select_entry">Select entry…</string>
     <string name="autofill_preference_title">Autofill settings</string>
@@ -561,7 +561,7 @@
     <string name="magic_keyboard_explanation_summary">Activate a custom keyboard populating your passwords and all identity fields</string>
     <string name="device_keyboard_setting_title">Device keyboard settings</string>
     <string name="keyboard_name">Magikeyboard</string>
-    <string name="keyboard_label">Magikeyboard (KeePassDX)</string>
+    <string name="keyboard_label">Magikeyboard (LytsoVault)</string>
     <string name="keyboard_setting_label">Magikeyboard settings</string>
     <string name="keyboard_entry_category">Entry</string>
     <string name="keyboard_notification_entry_title">Notification info</string>
@@ -794,8 +794,8 @@
     <string name="hide_templates_title">Hide templates</string>
     <string name="hide_templates_summary">Templates are not shown</string>
     <string name="passkey">Passkey</string>
-    <string name="credential_provider_service_name">KeePassDX Credential Provider</string>
-    <string name="credential_provider_database_username">KeePassDX Database</string>
+    <string name="credential_provider_service_name">LytsoVault Credential Provider</string>
+    <string name="credential_provider_database_username">LytsoVault Database</string>
     <string name="credential_provider_locked_database_description">Select to unlock</string>
     <string name="passkey_creation_description">Save passkey in new entry</string>
     <string name="passkey_update_description">Update passkey in "%1$s"</string>

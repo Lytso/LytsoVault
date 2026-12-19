@@ -49,13 +49,159 @@ jobs:
       - name: Run Core Crypto, KDBX & Cloud Sync Unit Tests
         run: ./gradlew :app:testLibreDebugUnitTest --no-daemon
 
+      - name: Cross-App KDBX 4.1 & 3.1 Interop Test (Real Argon2id C/JNI + keepassxc-cli + pykeepass)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq keepassxc gcc python3-venv >/dev/null
+          python3 -m venv "$RUNNER_TEMP/kpvenv"
+          "$RUNNER_TEMP/kpvenv/bin/pip" install -q pykeepass pillow
+
+          WORK="$RUNNER_TEMP/interop"
+          mkdir -p "$WORK/native" "$WORK/classes"
+
+          # Compile production Argon2 C/JNI library for Linux x86_64
+          gcc -shared -fPIC -std=c89 -O2 -pthread -DNDEBUG \
+            -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" \
+            -Iapp/src/main/jni/argon2/include -Iapp/src/main/jni/argon2/src \
+            app/src/main/jni/argon2/src/argon2.c \
+            app/src/main/jni/argon2/src/core.c \
+            app/src/main/jni/argon2/src/encoding.c \
+            app/src/main/jni/argon2/src/ref.c \
+            app/src/main/jni/argon2/src/thread.c \
+            app/src/main/jni/argon2/src/blake2/blake2b.c \
+            app/src/main/jni/argon2/argon2_jni.c \
+            -o "$WORK/native/libargon2.so"
+
+          # Generate real KDBX 4.1 (Argon2id) fixture with pykeepass
+          "$RUNNER_TEMP/kpvenv/bin/python" - <<PY
+          from pykeepass import create_database
+
+          pw = "Lytso#Interop2026!"
+          kp4 = create_database("$WORK/in_v41.kdbx", password=pw)
+          e = kp4.add_entry(kp4.root_group, "OrigEntry", "lui", "s3cr3t&<>", url="https://example.org", notes="hello", otp="otpauth://totp/Test?secret=JBSWY3DPEHPK3PXP")
+          bid = kp4.add_binary(b"orig-attachment-bytes")
+          e.add_attachment(bid, "orig.txt")
+          kp4.save()
+          print("Fixture created OK")
+          PY
+
+          # Compile production KDBX + crypto classes + tiny round-trip driver
+          cat <<'JAVA' > "$WORK/InteropDriver.java"
+          import com.lytso.vault.crypto.Bytes;
+          import com.lytso.vault.kdbx.*;
+          import java.nio.file.*;
+          import java.util.*;
+
+          public class InteropDriver {
+              public static void main(String[] args) throws Exception {
+                  String dir = args[0];
+                  byte[] pw = Bytes.utf8("Lytso#Interop2026!");
+                  byte[] png = Files.readAllBytes(Paths.get(dir, "cat_icon.png"));
+
+                  // 1. Round-trip pykeepass KDBX 4.1 (inject fake stale HeaderHash like KeePassDX writes!)
+                  byte[] in4 = Files.readAllBytes(Paths.get(dir, "in_v41.kdbx"));
+                  KdbxDatabase db4 = KdbxCodec.read(in4, pw, null);
+                  db4.getMeta().setChildText("HeaderHash", Bytes.toBase64(new byte[32]));
+                  XmlNode added = db4.createEntry(db4.getRootGroup(), "AddedByLytso", "lytso", "p@ss<>&\"'123", "https://lytso.dev", "notes\nline2", "games,dev", "otpauth://totp/Lytso?secret=GEZDGNBVGY3TQOJQ");
+                  String icoUuid = db4.addCustomIcon(png, "Games");
+                  added.setChildText("CustomIconUUID", icoUuid);
+                  db4.addAttachment(added, "new.bin", Bytes.utf8("lytso-attachment-data"), true);
+                  db4.pushHistory(added);
+                  KdbxDatabase.setEntryString(added, "Password", "updated-pass-777", true);
+                  Files.write(Paths.get(dir, "out_v41.kdbx"), KdbxCodec.write(db4, pw, null));
+
+                  // 2. Fresh KDBX 4.1 Argon2id + AES-256, ChaCha20, Twofish-256
+                  byte[][] ciphers = { KdbxConstants.CIPHER_AES, KdbxConstants.CIPHER_CHACHA20, KdbxConstants.CIPHER_TWOFISH };
+                  String[] names = { "new_aes.kdbx", "new_chacha.kdbx", "new_twofish.kdbx" };
+                  for (int i = 0; i < ciphers.length; i++) {
+                      KdbxDatabase n = KdbxDatabase.createNewAdvanced("New" + i, true, ciphers[i],
+                              KdbxDatabase.KdfType.ARGON2ID, 2L, 16L * 1024L * 1024L, 2);
+                      XmlNode ne = n.createEntry(n.getRootGroup(), "CrossApp", "u1", "pw1!", "https://a.b", "ok", "tag1", "");
+                      String cu = n.addCustomIcon(png, "Cat");
+                      ne.setChildText("CustomIconUUID", cu);
+                      n.addAttachment(ne, "doc.txt", Bytes.utf8("hello-kdbx4"), true);
+                      Files.write(Paths.get(dir, names[i]), KdbxCodec.write(n, pw, null));
+                  }
+
+                  // 3. Fresh KDBX 3.1 AES-KDF
+                  KdbxDatabase d3 = KdbxDatabase.createNewKdbx31("New31");
+                  d3.transformRounds = 1000L;
+                  d3.createEntry(d3.getRootGroup(), "V31Entry", "u31", "pw31!", "https://v31.test", "legacy", "", "");
+                  Files.write(Paths.get(dir, "new_v31.kdbx"), KdbxCodec.write(d3, pw, null));
+
+                  System.out.println("InteropDriver wrote all KDBX outputs OK");
+              }
+          }
+          JAVA
+
+          "$RUNNER_TEMP/kpvenv/bin/python" - <<PY
+          from PIL import Image
+          Image.new("RGBA", (64, 64), (110, 95, 168, 255)).save("$WORK/cat_icon.png", format="PNG")
+          PY
+
+          javac -d "$WORK/classes" \
+            app/src/main/java/com/lytso/vault/crypto/AesKdf.java \
+            app/src/main/java/com/lytso/vault/crypto/Bytes.java \
+            app/src/main/java/com/lytso/vault/crypto/ChaCha20.java \
+            app/src/main/java/com/lytso/vault/crypto/KeyfileParser.java \
+            app/src/main/java/com/lytso/vault/crypto/NativeArgon2.java \
+            app/src/main/java/com/lytso/vault/crypto/Salsa20.java \
+            app/src/main/java/com/lytso/vault/crypto/Twofish.java \
+            app/src/main/java/com/lytso/vault/kdbx/*.java \
+            "$WORK/InteropDriver.java"
+
+          java -Djava.library.path="$WORK/native" -cp "$WORK/classes" InteropDriver "$WORK"
+
+          # Re-open EVERY LytsoVault-written file in REAL keepassxc-cli AND pykeepass!
+          for f in out_v41.kdbx new_aes.kdbx new_chacha.kdbx new_twofish.kdbx new_v31.kdbx; do
+            echo ">>> keepassxc-cli verifying $f"
+            printf "Lytso#Interop2026!\n" | keepassxc-cli ls -R -q "$WORK/$f"
+          done
+
+          "$RUNNER_TEMP/kpvenv/bin/python" - <<PY
+          import struct, hashlib
+          from pykeepass import PyKeePass
+
+          pw = "Lytso#Interop2026!"
+          kp = PyKeePass("$WORK/out_v41.kdbx", password=pw)
+          e_orig = kp.find_entries(title="OrigEntry", first=True)
+          assert e_orig is not None and e_orig.password == "s3cr3t&<>", f"OrigEntry mismatch: {e_orig}"
+          e_add = kp.find_entries(title="AddedByLytso", first=True)
+          assert e_add is not None and e_add.password == "updated-pass-777", f"AddedByLytso mismatch: {e_add}"
+          assert e_add.history and e_add.history[0].password == "p@ss<>&\"'123", f"History mismatch: {e_add.history[0].password}"
+          assert len(kp.custom_icons) >= 1, "CustomIcon missing!"
+          assert len(e_add.attachments) == 1 and e_add.attachments[0].data == b"lytso-attachment-data", "Attachment mismatch!"
+          # Ensure no HeaderHash mismatch or HDR_COMMENT on KDBX 4.1
+          raw = open("$WORK/out_v41.kdbx", "rb").read()
+          pos = 12
+          while pos < len(raw):
+              fid = raw[pos]; pos += 1
+              flen = struct.unpack_from("<I", raw, pos)[0]; pos += 4
+              assert fid != 1, "HDR_COMMENT found on KDBX 4.1!"
+              pos += flen
+              if fid == 0: break
+
+          for name in ["new_aes.kdbx", "new_chacha.kdbx", "new_twofish.kdbx"]:
+              kpn = PyKeePass(f"$WORK/{name}", password=pw)
+              en = kpn.find_entries(title="CrossApp", first=True)
+              assert en is not None and en.password == "pw1!", f"{name} entry mismatch"
+              assert len(kpn.custom_icons) == 1, f"{name} custom icon missing"
+              assert en.attachments[0].data == b"hello-kdbx4", f"{name} attachment mismatch"
+
+          kp3 = PyKeePass("$WORK/new_v31.kdbx", password=pw)
+          e3 = kp3.find_entries(title="V31Entry", first=True)
+          assert e3 is not None and e3.password == "pw31!", "KDBX 3.1 mismatch"
+          print("ALL CROSS-APP INTEROP CHECKS (keepassxc-cli + pykeepass + real Argon2id C/JNI) PASSED 100%!")
+          PY
+
       - name: Build Debug and Release APKs (libre & free)
         run: ./gradlew :app:assembleLibreDebug :app:assembleFreeDebug :app:assembleLibreRelease :app:assembleFreeRelease --no-daemon
 
       - name: Collect APKs, checksums and REAL size audit
         run: |
           mkdir -p dist
-          VER="${GITHUB_REF_NAME:-v2.0.0}"
+          VER="${GITHUB_REF_NAME:-v2.2.1}"
           cp app/build/outputs/apk/libre/debug/*.apk "dist/LytsoVault-${VER}-libre-debug.apk"
           cp app/build/outputs/apk/free/debug/*.apk "dist/LytsoVault-${VER}-free-debug.apk"
           cp app/build/outputs/apk/libre/release/*.apk "dist/LytsoVault-${VER}-libre-release.apk"
@@ -66,7 +212,7 @@ jobs:
           python3 - <<'PY' > dist/SIZE_REPORT.txt
           import zipfile, os
           from collections import defaultdict
-          p = f"dist/LytsoVault-{os.environ.get('VER','v2.0.0')}-libre-release.apk"
+          p = f"dist/LytsoVault-{os.environ.get('VER','v2.2.1')}-libre-release.apk"
           if not os.path.exists(p):
               import glob
               p = sorted(glob.glob("dist/*-libre-release.apk"))[0]
@@ -102,7 +248,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.0.0' }}
-          name: LytsoVault ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.0.0' }} (Native Zero-Bloat)
+          name: LytsoVault ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.2.1' }} (Native Zero-Bloat)
           draft: false
           prerelease: false
           files: dist/*

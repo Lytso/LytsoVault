@@ -285,6 +285,12 @@
     <string name="label_uv_copy_pw">Autentique-se para copiar o segredo</string>
     <string name="label_uv_edit">Autentique-se para editar a entrada</string>
     <string name="label_uv_wrong_password">Senha mestra incorreta</string>
+    <string name="label_uv_wrong_partial">Caracteres da senha incorretos</string>
+    <string name="label_uv_first_n">Digite os %1$d primeiros caracteres da senha mestra</string>
+    <string name="label_uv_last_n">Digite os %1$d últimos caracteres da senha mestra</string>
+    <string name="label_uv_full_pw">Digite sua senha mestra completa</string>
+    <string name="hint_uv_first_n">%1$d primeiros caracteres</string>
+    <string name="hint_uv_last_n">%1$d últimos caracteres</string>
 
     <string name="title_icon_picker">Escolher Ícone</string>
     <string name="title_set_otp">Configurar OTP (2FA)</string>
@@ -404,6 +410,12 @@
     <string name="pref_language">Idioma</string>
     <string name="pref_uv_enabled">Exigir digital / PIN para revelar segredos</string>
     <string name="pref_uv_enabled_sub">Pede autenticação no olhinho, cópia e edição</string>
+    <string name="pref_uv_pw_mode">Verificação por senha (sem bloqueio)</string>
+    <string name="pref_uv_pw_chars">Quantidade de caracteres</string>
+    <string name="uv_mode_first">Primeiros caracteres (padrão)</string>
+    <string name="uv_mode_last">Últimos caracteres</string>
+    <string name="uv_mode_full">Senha mestra completa</string>
+    <string name="uv_chars_option">%1$d caracteres</string>
     <string name="pref_uv_grace">Janela de graça da verificação</string>
     <string name="pref_lock_timeout">Tempo para bloqueio automático</string>
     <string name="pref_lock_screen_off">Bloquear ao apagar a tela</string>
@@ -514,15 +526,15 @@
     <string name="crash_no_browser">Nenhum navegador encontrado — o relatório foi copiado.</string>
     <string name="crash_no_app">Nenhum app encontrado para compartilhar.</string>
 
-    <string name="about_body">LytsoVault v2.2.0
+    <string name="about_body">LytsoVault v2.2.1
 Edição nativa pura do Android SDK — zero AndroidX, Material, Kotlin stdlib, OkHttp, Room ou BouncyCastle.
 
-• Motor KDBX 3.1 / 4.0 / 4.1 lossless
+• Motor KDBX 3.1 / 4.0 / 4.1 lossless e compatível entre apps
 • AES-256-CBC, ChaCha20, Twofish-256
 • Argon2id / Argon2d (C/JNI) e AES-KDF + Benchmark
 • OTP completo: TOTP, HOTP, Steam, TimeOtp/HmacOtp
-• Verificação de identidade (Digital / PIN / Padrão)
-• 69 ícones vetoriais + 16 categorias + personalizados + anexos
+• Verificação de identidade (Digital / PIN / senha parcial)
+• 69 ícones únicos sem caixa + 16 categorias transparentes + anexos
 • Temas claros foscos e diálogos 100% no tema
 • Tela isolada de relatório de crash
 • AutofillService + Magikeyboard IME

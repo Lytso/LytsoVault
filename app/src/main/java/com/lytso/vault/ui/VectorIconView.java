@@ -202,13 +202,24 @@ public final class VectorIconView extends View {
                 break;
             case ICON_SYNC:
             case ICON_REFRESH:
-                rect.set(ox + 5 * u, oy + 5 * u, ox + 19 * u, oy + 19 * u);
-                c.drawArc(rect, -60, 140, false, paint);
-                c.drawArc(rect, 120, 140, false, paint);
-                c.drawLine(ox + 15 * u, oy + 5 * u, ox + 18.5f * u, oy + 6 * u, paint);
-                c.drawLine(ox + 18.5f * u, oy + 6 * u, ox + 17.5f * u, oy + 2.8f * u, paint);
-                c.drawLine(ox + 9 * u, oy + 19 * u, ox + 5.5f * u, oy + 18 * u, paint);
-                c.drawLine(ox + 5.5f * u, oy + 18 * u, ox + 6.5f * u, oy + 21.2f * u, paint);
+                rect.set(ox + 4.8f * u, oy + 4.8f * u, ox + 19.2f * u, oy + 19.2f * u);
+                c.drawArc(rect, -55, 130, false, paint);
+                c.drawArc(rect, 125, 130, false, paint);
+                paint.setStyle(Paint.Style.FILL);
+                // Top-right tangential arrowhead
+                path.moveTo(ox + 18.8f * u, oy + 6.6f * u);
+                path.lineTo(ox + 14.8f * u, oy + 6.9f * u);
+                path.lineTo(ox + 17.6f * u, oy + 3.1f * u);
+                path.close();
+                c.drawPath(path, paint);
+                // Bottom-left tangential arrowhead
+                path.reset();
+                path.moveTo(ox + 5.2f * u, oy + 17.4f * u);
+                path.lineTo(ox + 9.2f * u, oy + 17.1f * u);
+                path.lineTo(ox + 6.4f * u, oy + 20.9f * u);
+                path.close();
+                c.drawPath(path, paint);
+                paint.setStyle(Paint.Style.STROKE);
                 break;
             case ICON_DICE:
                 rect.set(ox + 4 * u, oy + 4 * u, ox + 20 * u, oy + 20 * u);

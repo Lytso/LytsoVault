@@ -179,6 +179,21 @@ public final class VaultTheme {
         return gd;
     }
 
+    public Drawable iconCellBg(Context ctx, boolean selected, float radiusDp) {
+        GradientDrawable gd = new GradientDrawable();
+        if (selected) {
+            gd.setColor(withAlpha(accent, isDark ? 34 : 24));
+            gd.setStroke(Math.max(1, (int) dp(ctx, 1.25f)), accent);
+        } else {
+            gd.setColor(Color.TRANSPARENT);
+        }
+        gd.setCornerRadius(dp(ctx, radiusDp));
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(Color.WHITE);
+        mask.setCornerRadius(dp(ctx, radiusDp));
+        return new RippleDrawable(ColorStateList.valueOf(withAlpha(accent, 42)), gd, mask);
+    }
+
     public static int withAlpha(int color, int alpha) {
         return (color & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
     }

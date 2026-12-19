@@ -117,11 +117,32 @@ public final class AppPrefs {
     public static void setReadOnlyDefault(Context ctx, boolean v) { raw(ctx).edit().putBoolean("read_only_default", v).apply(); }
 
     // User Verification (Eye icon / Copy password / Edit protected)
+    public static final int UV_PW_FIRST = 0; // First N characters (KeePassDX default: 4)
+    public static final int UV_PW_LAST = 1;  // Last N characters
+    public static final int UV_PW_FULL = 2;  // Full master password
+    public static final int UV_PW_MIN_CHARS = 4;
+
     public static boolean isUserVerificationEnabled(Context ctx) { return raw(ctx).getBoolean("user_verification_enabled", true); }
     public static void setUserVerificationEnabled(Context ctx, boolean v) { raw(ctx).edit().putBoolean("user_verification_enabled", v).apply(); }
 
     public static int getUserVerificationGraceSec(Context ctx) { return raw(ctx).getInt("user_verification_grace_sec", 0); }
     public static void setUserVerificationGraceSec(Context ctx, int v) { raw(ctx).edit().putInt("user_verification_grace_sec", v).apply(); }
+
+    public static int getUvPasswordMode(Context ctx) {
+        int m = raw(ctx).getInt("uv_pw_mode", UV_PW_FIRST);
+        return (m >= UV_PW_FIRST && m <= UV_PW_FULL) ? m : UV_PW_FIRST;
+    }
+    public static void setUvPasswordMode(Context ctx, int v) {
+        raw(ctx).edit().putInt("uv_pw_mode", (v >= UV_PW_FIRST && v <= UV_PW_FULL) ? v : UV_PW_FIRST).apply();
+    }
+
+    public static int getUvPasswordChars(Context ctx) {
+        int n = raw(ctx).getInt("uv_pw_chars", UV_PW_MIN_CHARS);
+        return Math.max(UV_PW_MIN_CHARS, Math.min(16, n));
+    }
+    public static void setUvPasswordChars(Context ctx, int v) {
+        raw(ctx).edit().putInt("uv_pw_chars", Math.max(UV_PW_MIN_CHARS, Math.min(16, v))).apply();
+    }
 
     // Lock
     public static int getLockTimeoutSec(Context ctx) { return raw(ctx).getInt("lock_timeout_sec", 300); }

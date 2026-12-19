@@ -395,4 +395,76 @@ public class LytsoVaultCoreTest {
         assertTrue(old31.isKdbx4());
         assertEquals("old-att", new String(old31.getAttachmentBytes(oe, "doc.txt"), "UTF-8"));
     }
+
+    @Test
+    public void kdbxHeaderHashOrderCommentAndIconDedup() throws Exception {
+        NativeArgon2.setTestProvider(new NativeArgon2.Provider() {
+            @Override
+            public byte[] transform(int type, byte[] pw, byte[] salt, int p, int m, int t, byte[] sk, byte[] ad, int ver) {
+                return Bytes.sha256(pw, salt, Bytes.i32LE(type), Bytes.i32LE(m), Bytes.i32LE(t), Bytes.i32LE(ver));
+            }
+        });
+        try {
+            byte[] pw = Bytes.utf8("Compat#2026!");
+
+            // Simulate a KeePassDX-saved KDBX 4.1 database containing a stale <Meta><HeaderHash> + HDR_COMMENT
+            KdbxDatabase db4 = KdbxDatabase.createNew("Compat41", true);
+            db4.comment = Bytes.utf8("legacy-comment");
+            db4.getMeta().setChildText("HeaderHash", Bytes.toBase64(new byte[32]));
+            byte[] fakePng = Bytes.fromHex("89504e470d0a1a0a0000000d49484452");
+            String u1 = db4.addCustomIcon(fakePng, "Games");
+            String u2 = db4.addCustomIcon(fakePng, "GamesCopy");
+            assertEquals("Identical PNGs must deduplicate to one CustomIcon UUID", u1, u2);
+            assertEquals(1, db4.getCustomIcons().size());
+
+            byte[] raw4 = KdbxCodec.write(db4, pw, null);
+            // Walk outer header: must omit HDR_COMMENT (1) and emit KDF (11) BEFORE IV (7)
+            int pos = 12;
+            int idxKdf = -1, idxIv = -1, ord = 0;
+            while (pos < raw4.length) {
+                int id = raw4[pos++] & 0xFF;
+                int len = Bytes.readI32LE(raw4, pos); pos += 4;
+                assertNotEquals("HDR_COMMENT must be omitted on KDBX 4.x", KdbxConstants.HDR_COMMENT, id);
+                if (id == KdbxConstants.HDR_KDF_PARAMETERS) idxKdf = ord;
+                if (id == KdbxConstants.HDR_ENCRYPTION_IV) idxIv = ord;
+                pos += len;
+                ord++;
+                if (id == KdbxConstants.HDR_END) break;
+            }
+            assertTrue("KDF (11) must precede EncryptionIV (7)", idxKdf >= 0 && idxIv >= 0 && idxKdf < idxIv);
+            KdbxDatabase re4 = KdbxCodec.read(raw4, pw, null);
+            assertNull("KDBX 4.x must omit stale Meta/HeaderHash", re4.getMeta().child("HeaderHash"));
+
+            // KDBX 3.1 MUST refresh Meta/HeaderHash to exact SHA-256 of the newly written header
+            KdbxDatabase db3 = KdbxDatabase.createNewKdbx31("Compat31");
+            db3.transformRounds = 50L;
+            db3.getMeta().setChildText("HeaderHash", Bytes.toBase64(new byte[32]));
+            byte[] raw3 = KdbxCodec.write(db3, pw, null);
+            int p3 = 12;
+            while (p3 < raw3.length) {
+                int id = raw3[p3++] & 0xFF;
+                int len = Bytes.readU16LE(raw3, p3); p3 += 2;
+                p3 += len;
+                if (id == KdbxConstants.HDR_END) break;
+            }
+            String expectedSha = Bytes.toBase64(Bytes.sha256(Arrays.copyOfRange(raw3, 0, p3)));
+            KdbxDatabase re3 = KdbxCodec.read(raw3, pw, null);
+            assertEquals("KDBX 3.1 Meta/HeaderHash must match SHA-256(header)",
+                    expectedSha, re3.getMeta().childText("HeaderHash", ""));
+
+            // Partial master password verification (first N / last N / min 4 / UTF-8)
+            byte[] secret = Bytes.utf8("Água#Forte2026!");
+            assertTrue(com.lytso.vault.core.VaultSession.matchesPartialUtf8(secret, "Água".toCharArray(), false, 4));
+            assertFalse(com.lytso.vault.core.VaultSession.matchesPartialUtf8(secret, "agua".toCharArray(), false, 4));
+            assertTrue(com.lytso.vault.core.VaultSession.matchesPartialUtf8(secret, "026!".toCharArray(), true, 4));
+            assertTrue(com.lytso.vault.core.VaultSession.matchesPartialUtf8(secret, "Água#".toCharArray(), false, 5));
+            assertTrue(com.lytso.vault.core.VaultSession.matchesPartialUtf8(secret, "2026!".toCharArray(), true, 5));
+            assertFalse(com.lytso.vault.core.VaultSession.matchesPartialUtf8(secret, "Águ".toCharArray(), false, 4));
+            // Short password (<= 4 chars) checks entire password
+            assertTrue(com.lytso.vault.core.VaultSession.matchesPartialUtf8(Bytes.utf8("abc"), "abc".toCharArray(), false, 4));
+            assertFalse(com.lytso.vault.core.VaultSession.matchesPartialUtf8(Bytes.utf8("abc"), "ab".toCharArray(), false, 4));
+        } finally {
+            NativeArgon2.setTestProvider(null);
+        }
+    }
 }

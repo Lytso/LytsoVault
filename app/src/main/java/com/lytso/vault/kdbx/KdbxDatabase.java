@@ -525,8 +525,18 @@ public final class KdbxDatabase {
     }
 
     public String addCustomIcon(byte[] pngBytes, String name) {
-        String uuid = newUuidBase64();
+        if (pngBytes == null || pngBytes.length == 0) return "";
         XmlNode ci = getMeta().getOrCreateChild("CustomIcons");
+        // Reuse existing UUID if identical PNG bytes are already stored in Meta/CustomIcons
+        for (XmlNode existing : ci.childrenNamed("Icon")) {
+            String exUuid = existing.childText("UUID", "");
+            if (exUuid.isEmpty()) continue;
+            byte[] exData = Bytes.fromBase64(existing.childText("Data", ""));
+            if (Arrays.equals(exData, pngBytes)) {
+                return exUuid;
+            }
+        }
+        String uuid = newUuidBase64();
         XmlNode ic = new XmlNode("Icon");
         ic.setChildText("UUID", uuid);
         ic.setChildText("Data", Bytes.toBase64(pngBytes));

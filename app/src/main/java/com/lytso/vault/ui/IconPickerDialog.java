@@ -79,24 +79,31 @@ public final class IconPickerDialog {
             content.removeAllViews();
             GridLayout grid = new GridLayout(activity);
             grid.setColumnCount(5);
-            int size = UiKit.dp(activity, 46);
-            int m = UiKit.dp(activity, 5);
+            int size = UiKit.dp(activity, 42);
+            int m = UiKit.dp(activity, 6);
+            boolean hasCustom = currentCustom != null && !currentCustom.isEmpty();
             for (int i = 0; i < KeePassIcons.COUNT; i++) {
                 final int id = i;
+                android.widget.FrameLayout cell = new android.widget.FrameLayout(activity);
+                cell.setBackground(theme.iconCellBg(activity, !hasCustom && id == currentStandard, 10));
+                int cp = UiKit.dp(activity, 5);
                 KeePassIcons.IconView iv = new KeePassIcons.IconView(activity);
                 iv.bindStandard(id, theme.accent);
+                cell.addView(iv, new android.widget.FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+                cell.setPadding(cp, cp, cp, cp);
                 GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
                 lp.width = size; lp.height = size;
                 lp.setMargins(m, m, m, m);
-                iv.setOnClickListener(v -> {
+                cell.setOnClickListener(v -> {
                     dlg.dismiss();
                     cb.onIconSelected(id, "");
                 });
-                iv.setOnLongClickListener(v -> {
+                cell.setOnLongClickListener(v -> {
                     Toast.makeText(activity, KeePassIcons.nameOf(id), Toast.LENGTH_SHORT).show();
                     return true;
                 });
-                grid.addView(iv, lp);
+                grid.addView(cell, lp);
             }
             content.addView(grid);
         };
@@ -112,10 +119,11 @@ public final class IconPickerDialog {
                 final int ci = i;
                 LinearLayout cell = UiKit.vbox(activity);
                 cell.setGravity(Gravity.CENTER_HORIZONTAL);
-                cell.setPadding(UiKit.dp(activity, 4), UiKit.dp(activity, 6), UiKit.dp(activity, 4), UiKit.dp(activity, 6));
+                cell.setBackground(theme.iconCellBg(activity, false, 10));
+                cell.setPadding(UiKit.dp(activity, 4), UiKit.dp(activity, 8), UiKit.dp(activity, 4), UiKit.dp(activity, 8));
                 KeePassIcons.IconView iv = new KeePassIcons.IconView(activity);
                 iv.bindCategory(ci);
-                cell.addView(iv, new LinearLayout.LayoutParams(UiKit.dp(activity, 46), UiKit.dp(activity, 46)));
+                cell.addView(iv, new LinearLayout.LayoutParams(UiKit.dp(activity, 36), UiKit.dp(activity, 36)));
                 TextView lbl = UiKit.text(activity, KeePassIcons.CATEGORY_NAMES[ci], 10f, theme.textDim, false);
                 lbl.setGravity(Gravity.CENTER);
                 lbl.setMaxLines(1);
@@ -157,19 +165,25 @@ public final class IconPickerDialog {
             }
             GridLayout grid = new GridLayout(activity);
             grid.setColumnCount(5);
-            int size = UiKit.dp(activity, 46);
-            int m = UiKit.dp(activity, 5);
+            int size = UiKit.dp(activity, 42);
+            int m = UiKit.dp(activity, 6);
             for (final KdbxDatabase.CustomIcon ci : icons) {
+                android.widget.FrameLayout cell = new android.widget.FrameLayout(activity);
+                cell.setBackground(theme.iconCellBg(activity, ci.uuid.equals(currentCustom), 10));
+                int cp = UiKit.dp(activity, 4);
+                cell.setPadding(cp, cp, cp, cp);
                 KeePassIcons.IconView iv = new KeePassIcons.IconView(activity);
                 iv.bind(db, 0, ci.uuid, theme.accent);
+                cell.addView(iv, new android.widget.FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
                 GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
                 lp.width = size; lp.height = size;
                 lp.setMargins(m, m, m, m);
-                iv.setOnClickListener(v -> {
+                cell.setOnClickListener(v -> {
                     dlg.dismiss();
                     cb.onIconSelected(currentStandard, ci.uuid);
                 });
-                iv.setOnLongClickListener(v -> {
+                cell.setOnLongClickListener(v -> {
                     UiKit.safeShow(activity, UiKit.dialog(activity, theme)
                             .setMessage(R.string.label_delete_custom_icon_confirm)
                             .setPositiveButton(R.string.btn_delete, (d, w) -> {
@@ -180,7 +194,7 @@ public final class IconPickerDialog {
                             .setNegativeButton(R.string.btn_cancel, null));
                     return true;
                 });
-                grid.addView(iv, lp);
+                grid.addView(cell, lp);
             }
             content.addView(grid);
         };

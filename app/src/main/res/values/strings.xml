@@ -285,6 +285,12 @@
     <string name="label_uv_copy_pw">Authenticate to copy secret</string>
     <string name="label_uv_edit">Authenticate to edit entry</string>
     <string name="label_uv_wrong_password">Incorrect master password</string>
+    <string name="label_uv_wrong_partial">Incorrect password characters</string>
+    <string name="label_uv_first_n">Enter the first %1$d characters of your master password</string>
+    <string name="label_uv_last_n">Enter the last %1$d characters of your master password</string>
+    <string name="label_uv_full_pw">Enter your full master password</string>
+    <string name="hint_uv_first_n">First %1$d characters</string>
+    <string name="hint_uv_last_n">Last %1$d characters</string>
 
     <string name="title_icon_picker">Choose Icon</string>
     <string name="title_set_otp">Setup OTP (2FA)</string>
@@ -404,6 +410,12 @@
     <string name="pref_language">Language</string>
     <string name="pref_uv_enabled">Require fingerprint / PIN to reveal secrets</string>
     <string name="pref_uv_enabled_sub">Checks identity on eye icon, copy password &amp; edit</string>
+    <string name="pref_uv_pw_mode">Fallback password check</string>
+    <string name="pref_uv_pw_chars">Characters to check</string>
+    <string name="uv_mode_first">First characters (default)</string>
+    <string name="uv_mode_last">Last characters</string>
+    <string name="uv_mode_full">Full master password</string>
+    <string name="uv_chars_option">%1$d characters</string>
     <string name="pref_uv_grace">Verification grace timeout</string>
     <string name="pref_lock_timeout">Auto-lock timeout</string>
     <string name="pref_lock_screen_off">Lock when screen turns off</string>
@@ -514,15 +526,15 @@
     <string name="crash_no_browser">No browser found — the report was copied.</string>
     <string name="crash_no_app">No app found to share.</string>
 
-    <string name="about_body">LytsoVault v2.2.0
+    <string name="about_body">LytsoVault v2.2.1
 Pure native Android SDK password vault — zero AndroidX, Material, Kotlin stdlib, OkHttp, Room, or BouncyCastle.
 
-• KDBX 3.1 / 4.0 / 4.1 lossless engine
+• KDBX 3.1 / 4.0 / 4.1 lossless &amp; cross-app compatible engine
 • AES-256-CBC, ChaCha20, Twofish-256
 • Argon2id / Argon2d (C/JNI) &amp; AES-KDF + Benchmark
 • Full OTP: TOTP, HOTP, Steam, TimeOtp/HmacOtp
-• User Verification (Fingerprint / PIN / Pattern)
-• 69 vector icons + 16 categories + custom icons + attachments
+• User Verification (Fingerprint / PIN / partial master password)
+• 69 unique borderless icons + 16 transparent category icons + attachments
 • Soft matte light themes &amp; themed native dialogs
 • Isolated crash reporter screen
 • AutofillService + Magikeyboard IME

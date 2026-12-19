@@ -226,24 +226,27 @@ public final class KdbxCodec {
         byte[] streamStartBytes = new byte[32];
         if (major < 4) rng.nextBytes(streamStartBytes);
 
-        // Clone XML so in-memory passwords remain plaintext
-        XmlNode xmlCopy = db.rootNode.deepCopy();
         int streamId = db.innerStreamId == KdbxConstants.STREAM_NONE
                 ? (major >= 4 ? KdbxConstants.STREAM_CHACHA20 : KdbxConstants.STREAM_SALSA20)
                 : db.innerStreamId;
-        applyInnerStream(xmlCopy, streamId, innerKey, true);
-        byte[] xmlBytes = xmlCopy.toXmlDocument().getBytes(StandardCharsets.UTF_8);
 
+        // Build outer header FIRST so <Meta><HeaderHash> stays strictly spec-compliant:
+        // - KDBX 4.x: omit stale HeaderHash (deprecated in 4.x; KeePassDX strictly rejects a mismatched value!)
+        // - KDBX 3.1: update HeaderHash to match SHA-256 of the newly emitted outer header
         ByteArrayOutputStream hdrOut = new ByteArrayOutputStream();
         hdrOut.write(MAGIC);
         writeBytes(hdrOut, Bytes.i32LE(db.version));
-        if (db.comment != null) writeHeaderField(hdrOut, major, KdbxConstants.HDR_COMMENT, db.comment);
+        // KeePassDX DatabaseHeaderKDBX rejects HDR_COMMENT (id=1) on KDBX 4.x
+        if (major < 4 && db.comment != null) {
+            writeHeaderField(hdrOut, major, KdbxConstants.HDR_COMMENT, db.comment);
+        }
         writeHeaderField(hdrOut, major, KdbxConstants.HDR_CIPHER_ID, db.cipherId);
         writeHeaderField(hdrOut, major, KdbxConstants.HDR_COMPRESSION_FLAGS, Bytes.i32LE(db.compressionFlags));
         writeHeaderField(hdrOut, major, KdbxConstants.HDR_MASTER_SEED, masterSeed);
         if (major >= 4) {
-            writeHeaderField(hdrOut, major, KdbxConstants.HDR_ENCRYPTION_IV, encIv);
+            // Match KeePass2 / KeePassDX header order: KdfParameters (11) before EncryptionIV (7)
             writeHeaderField(hdrOut, major, KdbxConstants.HDR_KDF_PARAMETERS, db.kdfParameters.encode());
+            writeHeaderField(hdrOut, major, KdbxConstants.HDR_ENCRYPTION_IV, encIv);
             if (db.publicCustomData != null) {
                 writeHeaderField(hdrOut, major, KdbxConstants.HDR_PUBLIC_CUSTOM_DATA, db.publicCustomData);
             }
@@ -256,10 +259,23 @@ public final class KdbxCodec {
             writeHeaderField(hdrOut, major, KdbxConstants.HDR_INNER_RANDOM_STREAM_ID, Bytes.i32LE(streamId));
         }
         for (KdbxDatabase.RawHeaderField f : db.unknownOuterHeaders) {
+            if (major >= 4 && f.id == KdbxConstants.HDR_COMMENT) continue;
             writeHeaderField(hdrOut, major, f.id, f.value);
         }
         writeHeaderField(hdrOut, major, KdbxConstants.HDR_END, new byte[]{'\r', '\n', '\r', '\n'});
         byte[] headerBytes = hdrOut.toByteArray();
+        byte[] headerSha = Bytes.sha256(headerBytes);
+
+        // Clone XML so in-memory passwords remain plaintext and stale HeaderHash never leaks out
+        XmlNode xmlCopy = db.rootNode.deepCopy();
+        XmlNode metaCopy = xmlCopy.getOrCreateChild("Meta");
+        if (major >= 4) {
+            metaCopy.removeChildrenNamed("HeaderHash");
+        } else {
+            metaCopy.setChildText("HeaderHash", Bytes.toBase64(headerSha));
+        }
+        applyInnerStream(xmlCopy, streamId, innerKey, true);
+        byte[] xmlBytes = xmlCopy.toXmlDocument().getBytes(StandardCharsets.UTF_8);
 
         byte[] composite = buildCompositeKey(passwordUtf8, keyfile32);
         byte[] transformed = deriveTransformedKey(db, composite);
@@ -270,7 +286,6 @@ public final class KdbxCodec {
         writeBytes(fileOut, headerBytes);
 
         if (major >= 4) {
-            byte[] headerSha = Bytes.sha256(headerBytes);
             byte[] hmacKey64 = Bytes.sha512(masterSeed, transformed, new byte[]{0x01});
             Bytes.wipe(transformed);
             byte[] headerHmacKey = hmacBlockKey(hmacKey64, -1L);

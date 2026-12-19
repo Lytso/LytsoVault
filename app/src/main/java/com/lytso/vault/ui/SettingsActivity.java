@@ -359,7 +359,7 @@ public final class SettingsActivity extends Activity {
 
         body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_other)));
         body.addView(UiKit.actionRow(this, theme, VectorIconView.ICON_INFO,
-                getString(R.string.set_about), "LytsoVault v2.2.0", theme.textDim,
+                getString(R.string.set_about), "LytsoVault v2.2.1", theme.textDim,
                 v -> navigateTo(PANEL_ABOUT)));
     }
 
@@ -397,6 +397,36 @@ public final class SettingsActivity extends Activity {
         body.addView(UiKit.sectionLabel(this, theme, getString(R.string.cat_user_verification)));
         body.addView(UiKit.switchRow(this, theme, getString(R.string.pref_uv_enabled), getString(R.string.pref_uv_enabled_sub),
                 AppPrefs.isUserVerificationEnabled(this), v -> AppPrefs.setUserVerificationEnabled(this, v)));
+        final String[] uvModes = {
+            getString(R.string.uv_mode_first),
+            getString(R.string.uv_mode_last),
+            getString(R.string.uv_mode_full)
+        };
+        int curUvMode = AppPrefs.getUvPasswordMode(this);
+        body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_uv_pw_mode),
+                uvModes[curUvMode], 0,
+                v -> UiKit.choiceDialog(this, theme, getString(R.string.pref_uv_pw_mode), uvModes,
+                        AppPrefs.getUvPasswordMode(this), idx -> {
+                            AppPrefs.setUvPasswordMode(this, idx);
+                            refreshCurrentPanel();
+                        })));
+        if (curUvMode != AppPrefs.UV_PW_FULL) {
+            final int[] charVals = { 4, 5, 6 };
+            final String[] charOpts = {
+                getString(R.string.uv_chars_option, 4),
+                getString(R.string.uv_chars_option, 5),
+                getString(R.string.uv_chars_option, 6)
+            };
+            int curChars = AppPrefs.getUvPasswordChars(this);
+            int curCharIdx = curChars == 5 ? 1 : (curChars >= 6 ? 2 : 0);
+            body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_uv_pw_chars),
+                    getString(R.string.uv_chars_option, curChars), 0,
+                    v -> UiKit.choiceDialog(this, theme, getString(R.string.pref_uv_pw_chars), charOpts,
+                            curCharIdx, idx -> {
+                                AppPrefs.setUvPasswordChars(this, charVals[idx]);
+                                refreshCurrentPanel();
+                            })));
+        }
         body.addView(UiKit.actionRow(this, theme, 0, getString(R.string.pref_uv_grace),
                 UiKit.formatDuration(this, AppPrefs.getUserVerificationGraceSec(this)), 0,
                 v -> UiKit.durationDialog(this, theme, getString(R.string.pref_uv_grace),
@@ -985,7 +1015,7 @@ public final class SettingsActivity extends Activity {
     // ---------- ABOUT ----------
     private void buildAboutPanel(LinearLayout body) {
         LinearLayout card = UiKit.card(this, theme, false);
-        card.addView(UiKit.text(this, "LytsoVault v2.2.0", 20, theme.text, true));
+        card.addView(UiKit.text(this, "LytsoVault v2.2.1", 20, theme.text, true));
         card.addView(UiKit.mono(this, "Pure Classic Native Android SDK • Zero Runtime Bloat", 11.5f, theme.accent, true),
                 UiKit.matchWrap(UiKit.dp(this, 6), UiKit.dp(this, 12)));
         card.addView(UiKit.text(this, getString(R.string.about_body), 13.5f, theme.textDim, false));

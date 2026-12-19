@@ -23,6 +23,9 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 public final class VaultSession {
@@ -122,6 +125,53 @@ public final class VaultSession {
             if (keyfile32 == null || kf32 == null) return false;
             return Bytes.constantTimeEquals(keyfile32, kf32);
         }
+    }
+
+    public static boolean hasPassword() {
+        synchronized (STATE_LOCK) {
+            return passwordUtf8 != null && passwordUtf8.length > 0;
+        }
+    }
+
+    public static boolean matchesPartialPassword(char[] input, boolean fromEnd, int charCount) {
+        synchronized (STATE_LOCK) {
+            if (database == null) return false;
+            return matchesPartialUtf8(passwordUtf8, input, fromEnd, charCount);
+        }
+    }
+
+    public static boolean matchesPartialUtf8(byte[] fullUtf8, char[] input, boolean fromEnd, int charCount) {
+        if (fullUtf8 == null || fullUtf8.length == 0) {
+            return input == null || input.length == 0;
+        }
+        if (input == null || input.length == 0) return false;
+        int minChars = Math.max(AppPrefs.UV_PW_MIN_CHARS, charCount);
+        CharBuffer decoded = StandardCharsets.UTF_8.decode(ByteBuffer.wrap(fullUtf8));
+        char[] fullChars = new char[decoded.remaining()];
+        decoded.get(fullChars);
+        if (decoded.hasArray()) Bytes.wipe(decoded.array());
+
+        int len = fullChars.length;
+        int take = Math.min(len, minChars);
+        int start = fromEnd ? (len - take) : 0;
+        char[] expectedSlice = Arrays.copyOfRange(fullChars, start, start + take);
+        Bytes.wipe(fullChars);
+
+        ByteBuffer expBytesBuf = StandardCharsets.UTF_8.encode(CharBuffer.wrap(expectedSlice));
+        byte[] expBytes = new byte[expBytesBuf.remaining()];
+        expBytesBuf.get(expBytes);
+        if (expBytesBuf.hasArray()) Bytes.wipe(expBytesBuf.array());
+        Bytes.wipe(expectedSlice);
+
+        ByteBuffer usrBytesBuf = StandardCharsets.UTF_8.encode(CharBuffer.wrap(input));
+        byte[] usrBytes = new byte[usrBytesBuf.remaining()];
+        usrBytesBuf.get(usrBytes);
+        if (usrBytesBuf.hasArray()) Bytes.wipe(usrBytesBuf.array());
+
+        boolean ok = Bytes.constantTimeEquals(expBytes, usrBytes);
+        Bytes.wipe(expBytes);
+        Bytes.wipe(usrBytes);
+        return ok;
     }
 
     public static void setCredentials(byte[] newPwUtf8, byte[] newKf32) {

@@ -68,7 +68,7 @@ public class HardeningVectorAndFuzzTest {
     }
 
     @Test
-    public void twofish256OfficialVectorsAndCbcFuzz() {
+    public void twofish256OfficialVectorsAndCbcFuzz() throws IOException {
         // Full official 1998 Schneier / NIST AES submission KEYSIZE=256 KAT files:
         // ecb_tbl.txt (49 chained rows), ecb_vt.txt (128 variable-text rows), ecb_vk.txt (256 variable-key rows)
         assertTwofishKatResource("/twofish/ecb_tbl.txt", 49);

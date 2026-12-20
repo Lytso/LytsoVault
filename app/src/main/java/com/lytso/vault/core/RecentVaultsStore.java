@@ -114,6 +114,8 @@ public final class RecentVaultsStore {
                         if (!cleaned.isEmpty()) return cleaned;
                     }
                 }
+            } catch (SecurityException ignored) {
+                // Persisted SAF read permission revoked by system — fall back cleanly without breaking Recent Vaults.
             } catch (Throwable ignored) {
             } finally {
                 if (c != null) try { c.close(); } catch (Throwable ignored) {}

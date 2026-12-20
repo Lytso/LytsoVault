@@ -181,6 +181,11 @@ public final class SyncModels {
         public static SyncOutcome error(String msg) { return new SyncOutcome(Kind.ERROR, null, null, 0, msg); }
     }
 
+    public static boolean isWeakEtag(String raw) {
+        if (raw == null) return false;
+        return raw.trim().regionMatches(true, 0, "W/", 0, 2);
+    }
+
     public static String normalizeEtag(String raw) {
         if (raw == null) return null;
         String v = raw.trim();
@@ -191,6 +196,12 @@ public final class SyncModels {
         return v.isEmpty() ? null : v;
     }
 
+    /**
+     * Formats a strong quoted {@code If-Match} validator. Note per RFC 9110 §13.1.1:
+     * some proxies wrap strong ETags with {@code W/} while strict WebDAV/S3 servers reject
+     * strong-comparison {@code If-Match} against genuinely weak validators (returning HTTP 412,
+     * which safely triggers {@code CloudSyncEngine}'s conflict-copy lock instead of blind overwrite).
+     */
     public static String formatIfMatch(String etag) {
         String clean = normalizeEtag(etag);
         return "\"" + (clean != null ? clean : etag.trim()) + "\"";

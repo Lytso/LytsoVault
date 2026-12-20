@@ -69,57 +69,11 @@ public class HardeningVectorAndFuzzTest {
 
     @Test
     public void twofish256OfficialVectorsAndCbcFuzz() {
-        // Official Schneier / NIST AES submission Twofish-256 ecb_tbl.txt chain (I=1..5)
-        String[][] tblVectors = {
-            {"0000000000000000000000000000000000000000000000000000000000000000",
-             "00000000000000000000000000000000", "57ff739d4dc92c1bd7fc01700cc8216f"},
-            {"0000000000000000000000000000000000000000000000000000000000000000",
-             "57ff739d4dc92c1bd7fc01700cc8216f", "d43bb7556ea32e46f2a282b7d45b4e0d"},
-            {"57ff739d4dc92c1bd7fc01700cc8216f00000000000000000000000000000000",
-             "d43bb7556ea32e46f2a282b7d45b4e0d", "90afe91bb288544f2c32dc239b2635e6"},
-            {"d43bb7556ea32e46f2a282b7d45b4e0d57ff739d4dc92c1bd7fc01700cc8216f",
-             "90afe91bb288544f2c32dc239b2635e6", "6cb4561c40bf0a9705931cb6d408e7fa"},
-            {"90afe91bb288544f2c32dc239b2635e6d43bb7556ea32e46f2a282b7d45b4e0d",
-             "6cb4561c40bf0a9705931cb6d408e7fa", "3059d6d61753b958d92f4781c8640e58"}
-        };
-        for (int i = 0; i < tblVectors.length; i++) {
-            byte[] key = Bytes.fromHex(tblVectors[i][0]);
-            byte[] pt = Bytes.fromHex(tblVectors[i][1]);
-            byte[] expCt = Bytes.fromHex(tblVectors[i][2]);
-            Twofish tf = new Twofish(key);
-            byte[] ct = new byte[16];
-            byte[] dec = new byte[16];
-            tf.encryptBlock(pt, 0, ct, 0);
-            assertEquals("Twofish-256 ecb_tbl I=" + (i + 1), tblVectors[i][2], Bytes.toHex(ct));
-            tf.decryptBlock(expCt, 0, dec, 0);
-            assertArrayEquals("Twofish-256 ecb_tbl dec I=" + (i + 1), pt, dec);
-            tf.wipe();
-        }
-
-        // Official Schneier / NIST AES submission Twofish-256 ecb_vt.txt (KEY=0^32, I=1..10)
-        String[][] vtVectors = {
-            {"80000000000000000000000000000000", "23a385f617f313dac05bcb7eabd61807"},
-            {"40000000000000000000000000000000", "35be2b4738602a1da3de5c9e7e871923"},
-            {"20000000000000000000000000000000", "03e8bb7a568e95ba792dce77d5523c2b"},
-            {"10000000000000000000000000000000", "d3acbe92c482d2e806fd837e41dbb288"},
-            {"08000000000000000000000000000000", "dc3b1c37c69b4059eaadf03fcd016eb4"},
-            {"04000000000000000000000000000000", "3c9d9bd904e0e6916089a4bac35e5368"},
-            {"02000000000000000000000000000000", "c47da045701b93a388e76fcbcd349f22"},
-            {"01000000000000000000000000000000", "52f264b196925a345ca5adc57c234b96"},
-            {"00800000000000000000000000000000", "c923754c5ad2e3f842d01705a716be8a"},
-            {"00400000000000000000000000000000", "630075c7563cdbacdfeadb781cc9467c"}
-        };
-        Twofish zeroKeyTf = new Twofish(new byte[32]);
-        for (int i = 0; i < vtVectors.length; i++) {
-            byte[] pt = Bytes.fromHex(vtVectors[i][0]);
-            byte[] ct = new byte[16];
-            byte[] dec = new byte[16];
-            zeroKeyTf.encryptBlock(pt, 0, ct, 0);
-            assertEquals("Twofish-256 ecb_vt I=" + (i + 1), vtVectors[i][1], Bytes.toHex(ct));
-            zeroKeyTf.decryptBlock(ct, 0, dec, 0);
-            assertArrayEquals("Twofish-256 ecb_vt dec I=" + (i + 1), pt, dec);
-        }
-        zeroKeyTf.wipe();
+        // Full official 1998 Schneier / NIST AES submission KEYSIZE=256 KAT files:
+        // ecb_tbl.txt (49 chained rows), ecb_vt.txt (128 variable-text rows), ecb_vk.txt (256 variable-key rows)
+        assertTwofishKatResource("/twofish/ecb_tbl.txt", 49);
+        assertTwofishKatResource("/twofish/ecb_vt.txt", 128);
+        assertTwofishKatResource("/twofish/ecb_vk.txt", 256);
 
         // CBC/PKCS7 boundary lengths + invalid input rejection
         int[] edgeLens = {0, 1, 2, 15, 16, 17, 31, 32, 33, 255, 256, 1025};
@@ -317,6 +271,85 @@ public class HardeningVectorAndFuzzTest {
                     fail("Garbage KDBX should fail");
                 } catch (IOException expected) {}
             }
+        } finally {
+            NativeArgon2.setTestProvider(null);
+        }
+    }
+
+    @Test
+    public void kdbx4MultiBlockHmacBoundaryAndReorderTamper() throws Exception {
+        NativeArgon2.setTestProvider(deterministicArgon2());
+        try {
+            Random rng = new Random(0x484D4143L);
+            byte[] pw = Bytes.utf8("MultiBlock#2026!");
+            KdbxDatabase db = KdbxDatabase.createNewAdvanced(
+                    "MultiBlock", true, KdbxConstants.CIPHER_AES, KdbxDatabase.KdfType.ARGON2ID, 2L, 8L * 1024L * 1024L, 1);
+            db.compressionFlags = 0; // Uncompressed so raw wire blocks strictly cross 1 MiB boundaries!
+
+            // > 2 full 1 MiB HMAC blocks (Base64 expands to ~2.8 MiB -> 3 data blocks + terminator)
+            byte[] big = new byte[2 * KdbxConstants.BLOCK_SIZE + 7];
+            rng.nextBytes(big);
+            XmlNode e = db.createEntry(db.getRootGroup(), "BigBin", "u", "p", "", "multi-block test", "", "");
+            db.addAttachment(e, "big.bin", big, false);
+
+            // Also verify exact 1 MiB boundary attachment
+            byte[] exact1m = new byte[KdbxConstants.BLOCK_SIZE];
+            rng.nextBytes(exact1m);
+            db.addAttachment(e, "exact1m.bin", exact1m, false);
+
+            byte[] raw = KdbxCodec.write(db, pw, null);
+
+            // Walk outer header -> 64B hashes -> HMAC block table
+            int pos = 12;
+            while (pos < raw.length) {
+                int id = raw[pos++] & 0xFF;
+                int len = Bytes.readI32LE(raw, pos); pos += 4;
+                pos += len;
+                if (id == KdbxConstants.HDR_END) break;
+            }
+            pos += 64; // SHA-256 + Header HMAC
+            List<int[]> blocks = new ArrayList<int[]>(); // {start, totalLen, dataOff, dataLen}
+            while (pos < raw.length) {
+                int start = pos;
+                int blen = Bytes.readI32LE(raw, pos + 32);
+                int total = 36 + blen;
+                blocks.add(new int[]{start, total, pos + 36, blen});
+                pos += total;
+                if (blen == 0) break;
+            }
+            int dataBlocks = blocks.size() - 1;
+            assertTrue("Expected >= 4 data HMAC blocks across >4 MiB uncompressed payload, got " + dataBlocks,
+                    dataBlocks >= 4);
+
+            // Lossless round-trip across all HMAC block indices
+            KdbxDatabase reopened = KdbxCodec.read(raw, pw, null);
+            XmlNode re = reopened.findEntryByUuid(e.childText("UUID", ""));
+            assertNotNull(re);
+            assertArrayEquals(big, reopened.getAttachmentBytes(re, "big.bin"));
+            assertArrayEquals(exact1m, reopened.getAttachmentBytes(re, "exact1m.bin"));
+
+            // Tampering 1 byte inside block index 1 (>1 MiB mark) must fail specifically at block 1
+            byte[] flipB1 = Arrays.copyOf(raw, raw.length);
+            flipB1[blocks.get(1)[2] + 17] ^= 0x01;
+            try {
+                KdbxCodec.read(flipB1, pw, null);
+                fail("Expected HMAC failure on block 1");
+            } catch (IOException ex) {
+                assertTrue("Expected block 1 message, got: " + ex.getMessage(),
+                        ex.getMessage() != null && ex.getMessage().contains("block 1"));
+            }
+
+            // Swapping valid block 0 and valid block 1 must fail (proves block index is bound to MAC)
+            int[] b0 = blocks.get(0);
+            int[] b1 = blocks.get(1);
+            assertEquals(b0[1], b1[1]);
+            byte[] swapped = Arrays.copyOf(raw, raw.length);
+            System.arraycopy(raw, b1[0], swapped, b0[0], b1[1]);
+            System.arraycopy(raw, b0[0], swapped, b1[0], b0[1]);
+            try {
+                KdbxCodec.read(swapped, pw, null);
+                fail("Expected HMAC failure when swapping block 0 and block 1");
+            } catch (IOException expected) {}
         } finally {
             NativeArgon2.setTestProvider(null);
         }
@@ -535,7 +568,31 @@ public class HardeningVectorAndFuzzTest {
             assertTrue(server.currentBytes != null && server.currentBytes.length >= 12);
             assertTrue(KdbxCodec.isLikelyKdbx(server.currentBytes));
 
-            // --- Part E: Concurrent SnapshotRingBuffer integrity (8 threads x 5 writes = 40 snapshots) ---
+            // --- Part E: Strict RFC 9110 weak-ETag rejection (If-Match strong comparison returns 412) ---
+            server.reset(Bytes.concat(kdbxHeader, Bytes.utf8("weak-base")), true);
+            server.strictRfc9110WeakEtag = true;
+            assertTrue(SyncModels.isWeakEtag("W/\"etag-1\""));
+            assertFalse(SyncModels.isWeakEtag("\"etag-1\""));
+            assertEquals("\"etag-1\"", SyncModels.formatIfMatch("W/\"etag-1\""));
+            File weakLocal = new File(work, "weak_local.kdbx");
+            AtomicVaultStorage.writeBytesAtomically(weakLocal,
+                    Bytes.concat(kdbxHeader, Bytes.utf8("weak-local-edit")), null, null, true);
+            SyncModels.VaultSyncConfig weakCfg = davCfg.copy();
+            weakCfg.vaultId = "weak-rfc9110";
+            weakCfg.lastEtag = "etag-1";
+            weakCfg.lastSha256 = "0000";
+            SyncModels.SyncOutcome weakOut = new CloudSyncEngine(2).sync(
+                    weakCfg, weakLocal, dav, new AtomicVaultStorage.SnapshotRingBuffer(new File(work, "weak_snaps"), 5),
+                    new File(work, "weak_tmp"), new File(work, "weak_conflicts"),
+                    c -> {},
+                    (l, r, m) -> AtomicVaultStorage.copyFileAtomically(l, m, null, null, true));
+            assertEquals(SyncModels.SyncOutcome.Kind.CONFLICT_SAVED, weakOut.kind);
+            assertNotNull(weakOut.conflictFile);
+            assertTrue(weakOut.conflictFile.exists());
+            assertTrue(weakLocal.exists());
+            assertEquals(0, server.blindWrites.get());
+
+            // --- Part F: Concurrent SnapshotRingBuffer integrity (8 threads x 5 writes = 40 snapshots) ---
             File ringDir = new File(work, "ring_stress");
             final AtomicVaultStorage.SnapshotRingBuffer stressRing = new AtomicVaultStorage.SnapshotRingBuffer(ringDir, 5);
             final File srcFile = new File(work, "snap_src.kdbx");
@@ -566,6 +623,42 @@ public class HardeningVectorAndFuzzTest {
         } finally {
             server.close();
         }
+    }
+
+    private static void assertTwofishKatResource(String resourcePath, int expectedRows) throws IOException {
+        InputStream in = HardeningVectorAndFuzzTest.class.getResourceAsStream(resourcePath);
+        assertNotNull("Missing KAT resource: " + resourcePath, in);
+        String text;
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int r;
+            while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
+            text = out.toString("US-ASCII");
+        } finally {
+            in.close();
+        }
+        String[] lines = text.split("\\r?\\n");
+        int count = 0;
+        byte[] ct = new byte[16];
+        byte[] dec = new byte[16];
+        for (String line : lines) {
+            String s = line.trim();
+            if (s.isEmpty()) continue;
+            String[] parts = s.split(",");
+            assertEquals("Malformed KAT line in " + resourcePath, 3, parts.length);
+            byte[] key = Bytes.fromHex(parts[0]);
+            byte[] pt = Bytes.fromHex(parts[1]);
+            byte[] expCt = Bytes.fromHex(parts[2]);
+            Twofish tf = new Twofish(key);
+            tf.encryptBlock(pt, 0, ct, 0);
+            assertEquals(resourcePath + " enc row " + count, parts[2], Bytes.toHex(ct));
+            tf.decryptBlock(expCt, 0, dec, 0);
+            assertArrayEquals(resourcePath + " dec row " + count, pt, dec);
+            tf.wipe();
+            count++;
+        }
+        assertEquals("Unexpected row count in " + resourcePath, expectedRows, count);
     }
 
     private static void assertThrowsIAE(Runnable r) {
@@ -601,6 +694,7 @@ public class HardeningVectorAndFuzzTest {
         volatile byte[] currentBytes;
         volatile String currentEtag;
         volatile boolean emitWeakEtag;
+        volatile boolean strictRfc9110WeakEtag = false;
         volatile int putPreDelayMs = 0;
         volatile int version = 0;
         volatile String lastAuthHeader = "";
@@ -615,6 +709,7 @@ public class HardeningVectorAndFuzzTest {
         synchronized void reset(byte[] initial, boolean weakEtag) {
             currentBytes = initial == null ? null : Arrays.copyOf(initial, initial.length);
             emitWeakEtag = weakEtag;
+            strictRfc9110WeakEtag = false;
             putPreDelayMs = 0;
             version = initial == null ? 0 : 1;
             currentEtag = initial == null ? null : "etag-" + version;
@@ -708,6 +803,10 @@ public class HardeningVectorAndFuzzTest {
                             String reqEtag = SyncModels.normalizeEtag(ifMatch);
                             if (currentBytes == null) {
                                 writeResp(out, 404, "Not Found", null, new byte[0], false);
+                            } else if (emitWeakEtag && strictRfc9110WeakEtag) {
+                                // RFC 9110 §13.1.1: strong comparison never matches a weak validator
+                                conflicts412.incrementAndGet();
+                                writeResp(out, 412, "Precondition Failed", wireEtag(), new byte[0], false);
                             } else if (reqEtag == null || !reqEtag.equals(currentEtag)) {
                                 conflicts412.incrementAndGet();
                                 writeResp(out, 412, "Precondition Failed", wireEtag(), new byte[0], false);

@@ -72,11 +72,13 @@ public final class UnlockActivity extends Activity {
         vaultUri = getIntent().getData();
         vaultLabel = getIntent().getStringExtra(EXTRA_LABEL);
         if (vaultUri == null) { finish(); return; }
-        if (vaultLabel == null || vaultLabel.isEmpty()) {
-            String seg = vaultUri.getLastPathSegment();
-            vaultLabel = (seg == null || seg.isEmpty()) ? "vault.kdbx" : seg;
-            int slash = vaultLabel.lastIndexOf('/');
-            if (slash >= 0) vaultLabel = vaultLabel.substring(slash + 1);
+        if (vaultLabel == null || vaultLabel.isEmpty() || RecentVaultsStore.isRawDocumentLabel(vaultLabel)) {
+            RecentVaultsStore.Entry existing = RecentVaultsStore.find(this, vaultUri.toString());
+            if (existing != null && !RecentVaultsStore.isRawDocumentLabel(existing.label)) {
+                vaultLabel = existing.label;
+            } else {
+                vaultLabel = RecentVaultsStore.resolveDisplayName(this, vaultUri, "vault.kdbx");
+            }
         }
         String passedKf = getIntent().getStringExtra(EXTRA_KEYFILE_URI);
         if (passedKf != null && !passedKf.isEmpty()) loadKeyfileUri(Uri.parse(passedKf), false);
@@ -164,7 +166,8 @@ public final class UnlockActivity extends Activity {
         card.addView(pwRow, UiKit.matchWrap(0, UiKit.dp(this, 14)));
 
         tvKeyfile = UiKit.mono(this,
-                keyfile32 != null ? getString(R.string.label_keyfile_selected, Uri.parse(keyfileUriStr).getLastPathSegment())
+                keyfile32 != null ? getString(R.string.label_keyfile_selected,
+                        RecentVaultsStore.resolveDisplayName(this, Uri.parse(keyfileUriStr), "keyfile"))
                         : getString(R.string.label_no_keyfile),
                 11, keyfile32 != null ? theme.secondary : theme.textDim, false);
         card.addView(tvKeyfile, UiKit.matchWrap(0, UiKit.dp(this, 8)));
@@ -358,7 +361,8 @@ public final class UnlockActivity extends Activity {
             keyfile32 = KeyfileParser.parse(out.toByteArray());
             keyfileUriStr = kfUri.toString();
             if (notify && tvKeyfile != null) {
-                tvKeyfile.setText(getString(R.string.label_keyfile_selected, kfUri.getLastPathSegment()));
+                tvKeyfile.setText(getString(R.string.label_keyfile_selected,
+                        RecentVaultsStore.resolveDisplayName(this, kfUri, "keyfile")));
                 tvKeyfile.setTextColor(theme.secondary);
             }
         } catch (Exception e) {

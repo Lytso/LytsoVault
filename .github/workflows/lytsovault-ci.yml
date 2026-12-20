@@ -232,7 +232,7 @@ jobs:
       - name: Collect APKs, checksums and REAL size audit
         run: |
           mkdir -p dist
-          VER="${GITHUB_REF_NAME:-v2.6.0}"
+          VER="${GITHUB_REF_NAME:-v2.7.0}"
           cp app/build/outputs/apk/debug/*.apk "dist/LytsoVault-${VER}-debug.apk"
           cp app/build/outputs/apk/release/*.apk "dist/LytsoVault-${VER}-release.apk"
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
@@ -241,7 +241,7 @@ jobs:
           python3 - <<'PY' > dist/SIZE_REPORT.txt
           import zipfile, os
           from collections import defaultdict
-          p = f"dist/LytsoVault-{os.environ.get('VER','v2.6.0')}-release.apk"
+          p = f"dist/LytsoVault-{os.environ.get('VER','v2.7.0')}-release.apk"
           if not os.path.exists(p):
               import glob
               p = sorted(glob.glob("dist/*-release.apk"))[0]
@@ -276,16 +276,16 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.6.0' }}
-          name: LytsoVault ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.6.0' }} (Native Zero-Bloat)
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.7.0' }}
+          name: LytsoVault ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.7.0' }} (Native Zero-Bloat)
           draft: false
           prerelease: false
           files: dist/*
           body: |
             **LytsoVault** — single-variant (`com.lytso.vault`) pure native Android SDK edition (zero AndroidX, Material, Kotlin stdlib, OkHttp, WorkManager, Room, Joda-Time, nbvcxz, or BouncyCastle in runtime).
 
-            - Fixed `⋮` popup height explosion (replaced `matchWrap` divider with explicit `1dp` height) and pre-measured compact dropdown
-            - Replaced fixed `48%` height on long `ThemedDialog` lists with `MaxHeightScrollView` so every dialog ends flush at its last item
-            - Optically normalized Settings icons inside uniform `36dp` tinted badges + Inset Grouped section cards across all 12 Settings screens (fixed `% 5` OLED theme label)
-            - Full bilingual GPL-3.0 `README.md` with prominent attribution to KeePassDX, KeePassDroid, KeePass & Argon2, no-warranty and non-affiliation notices
+            - Resolve real SAF filenames via `OpenableColumns.DISPLAY_NAME` everywhere (kills raw `msf:204263` labels in Recent Vaults, auto-healing legacy saved entries off the UI thread, plus attachments, icons, keyfiles & Save As)
+            - Generator Extended ASCII stays OFF by default with clearer site-compatibility hint in EN & PT-BR (`Ë, ç, ÿ`)
+            - Hardened `KdbxCodec` bounds/null checks, `Twofish` IV validation, and `HttpURLConnection` error-stream draining
+            - New `HardeningVectorAndFuzzTest`: official Schneier Twofish-256 KATs (`ecb_tbl` + `ecb_vt` + CBC edge lengths/fuzzing), deterministic KDBX 4.1/3.1 serialization/truncation/tamper fuzzing, and real loopback HTTP multi-threaded S3/WebDAV ETag concurrency race tests
             - Signed by **Lytso** (GPL-3.0). Signing mode: `${{ steps.keystore.outputs.mode }}`.

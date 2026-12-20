@@ -34,6 +34,7 @@ import com.lytso.vault.cloudsync.SyncModels;
 import com.lytso.vault.cloudsync.VaultSecretStore;
 import com.lytso.vault.core.AppPrefs;
 import com.lytso.vault.core.BiometricHelper;
+import com.lytso.vault.core.RecentVaultsStore;
 import com.lytso.vault.core.VaultSession;
 import com.lytso.vault.crypto.Bytes;
 import com.lytso.vault.crypto.KeyfileParser;
@@ -1342,10 +1343,7 @@ public final class SettingsActivity extends Activity {
             overlay.show(getString(R.string.label_saving), "");
             new Thread(() -> {
                 try {
-                    String seg = uri.getLastPathSegment();
-                    String name = (seg == null || seg.isEmpty()) ? "vault.kdbx" : seg;
-                    int sl = name.lastIndexOf('/');
-                    if (sl >= 0) name = name.substring(sl + 1);
+                    String name = RecentVaultsStore.resolveDisplayName(this, uri, "vault.kdbx");
                     VaultSession.saveAs(this, uri, name);
                     runOnUiThread(() -> {
                         if (!UiKit.isAlive(SettingsActivity.this)) return;
@@ -1398,7 +1396,8 @@ public final class SettingsActivity extends Activity {
                     runOnUiThread(() -> {
                         if (!UiKit.isAlive(SettingsActivity.this)) return;
                         pendingNewKeyfile = parsed;
-                        Toast.makeText(this, getString(R.string.label_keyfile_selected, uri.getLastPathSegment()), Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, getString(R.string.label_keyfile_selected,
+                                RecentVaultsStore.resolveDisplayName(this, uri, "keyfile")), Toast.LENGTH_SHORT).show();
                         refreshCurrentPanel();
                     });
                 } catch (final Exception e) {

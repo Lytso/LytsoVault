@@ -47,6 +47,7 @@ import android.widget.Toast;
 
 import com.lytso.vault.R;
 import com.lytso.vault.core.AppPrefs;
+import com.lytso.vault.core.RecentVaultsStore;
 import com.lytso.vault.core.VaultSession;
 import com.lytso.vault.crypto.Bytes;
 import com.lytso.vault.crypto.PasswordGenerator;
@@ -1436,7 +1437,7 @@ public final class EntryEditActivity extends Activity {
                 try {
                     final byte[] bytes = VaultSession.readUri(this, uri);
                     if (bytes.length > 512 * 1024) throw new IllegalArgumentException(getString(R.string.label_icon_too_large));
-                    final String name = uri.getLastPathSegment();
+                    final String name = RecentVaultsStore.resolveDisplayName(this, uri, "icon.png");
                     runOnUiThread(() -> {
                         if (!UiKit.isAlive(this)) return;
                         overlay.hide();
@@ -1456,10 +1457,7 @@ public final class EntryEditActivity extends Activity {
             new Thread(() -> {
                 try {
                     final byte[] bytes = VaultSession.readUri(this, uri);
-                    String name = uri.getLastPathSegment();
-                    if (name == null || name.isEmpty()) name = "attachment.bin";
-                    int sl = name.lastIndexOf('/');
-                    if (sl >= 0) name = name.substring(sl + 1);
+                    String name = RecentVaultsStore.resolveDisplayName(this, uri, "attachment.bin");
                     final String finalName = uniqueDraftName(name);
                     runOnUiThread(() -> {
                         if (!UiKit.isAlive(this)) return;

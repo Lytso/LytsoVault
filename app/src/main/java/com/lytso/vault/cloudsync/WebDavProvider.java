@@ -61,6 +61,7 @@ public final class WebDavProvider implements CloudStorageProvider {
             long len = conn.getContentLengthLong();
             return new SyncModels.CloudObjectMeta(etag, len >= 0 ? len : null, false);
         } finally {
+            closeErrorStream(conn);
             conn.disconnect();
         }
     }
@@ -90,7 +91,7 @@ public final class WebDavProvider implements CloudStorageProvider {
         } catch (Exception e) {
             return SyncModels.DownloadResult.error(e.getMessage() == null ? "WebDAV download failed" : e.getMessage());
         } finally {
-            if (conn != null) conn.disconnect();
+            if (conn != null) { closeErrorStream(conn); conn.disconnect(); }
         }
     }
 
@@ -131,12 +132,23 @@ public final class WebDavProvider implements CloudStorageProvider {
         } catch (Exception e) {
             return SyncModels.UploadResult.error(e.getMessage() == null ? "WebDAV upload failed" : e.getMessage());
         } finally {
-            if (conn != null) conn.disconnect();
+            if (conn != null) { closeErrorStream(conn); conn.disconnect(); }
         }
     }
 
     @Override
     public SyncModels.VersioningStatus checkVersioning() {
         return SyncModels.VersioningStatus.UNKNOWN;
+    }
+
+    private static void closeErrorStream(HttpURLConnection conn) {
+        try {
+            InputStream err = conn.getErrorStream();
+            if (err != null) {
+                byte[] buf = new byte[512];
+                while (err.read(buf) > 0) {}
+                err.close();
+            }
+        } catch (Throwable ignored) {}
     }
 }

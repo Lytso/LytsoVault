@@ -7,7 +7,9 @@ package com.lytso.vault.core;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.net.Uri;
+import android.provider.OpenableColumns;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -16,6 +18,8 @@ import java.io.File;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
 
 public final class RecentVaultsStore {
     public static final class Entry {
@@ -37,8 +41,90 @@ public final class RecentVaultsStore {
     private static final String PREFS = "lytsovault_recents";
     private static final String KEY = "list";
     private static final int MAX = 16;
+    private static final Pattern RAW_ID_PATTERN = Pattern.compile(
+            "^(?:(?:msf|document|image|video|audio):\\d+|\\d+)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern STORAGE_PREFIX_PATTERN = Pattern.compile(
+            "^(?:raw:|primary:|home:|[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}:)", Pattern.CASE_INSENSITIVE);
 
     private RecentVaultsStore() {}
+
+    /**
+     * Returns true when a stored label looks like an unresolved SAF document identifier
+     * (e.g. {@code msf:204263}, {@code primary:Alarms/db.kdbx}, {@code raw:/...}, {@code content://...}).
+     */
+    public static boolean isRawDocumentLabel(String label) {
+        if (label == null) return true;
+        String s = label.trim();
+        if (s.isEmpty()) return true;
+        String lower = s.toLowerCase(Locale.US);
+        if (lower.startsWith("content://") || lower.startsWith("raw:")) return true;
+        if (RAW_ID_PATTERN.matcher(s).matches()) return true;
+        if (STORAGE_PREFIX_PATTERN.matcher(s).find()) return true;
+        return false;
+    }
+
+    /**
+     * Extracts a human-friendly filename from a raw URI segment (pure Java, JVM-testable).
+     */
+    public static String cleanRawSegment(String seg, String fallback) {
+        String fb = fallback == null ? "" : fallback;
+        if (seg == null) return fb;
+        String s = seg.trim();
+        if (s.isEmpty()) return fb;
+        if (s.toLowerCase(Locale.US).startsWith("raw:")) s = s.substring(4).trim();
+        int sl = s.lastIndexOf('/');
+        if (sl >= 0 && sl < s.length() - 1) s = s.substring(sl + 1).trim();
+        if (RAW_ID_PATTERN.matcher(s).matches()) return fb;
+        if (STORAGE_PREFIX_PATTERN.matcher(s).find()) {
+            s = STORAGE_PREFIX_PATTERN.matcher(s).replaceFirst("").trim();
+            int sl2 = s.lastIndexOf('/');
+            if (sl2 >= 0 && sl2 < s.length() - 1) s = s.substring(sl2 + 1).trim();
+        }
+        if (s.isEmpty() || RAW_ID_PATTERN.matcher(s).matches()) return fb;
+        if (s.toLowerCase(Locale.US).startsWith("content://")) return fb;
+        return s;
+    }
+
+    /**
+     * Resolves the real filename for {@code content://} SAF URIs via {@link OpenableColumns#DISPLAY_NAME}
+     * (metadata query only — never opens the file stream), falling back cleanly on {@code file://} or sanitized segment.
+     */
+    public static String resolveDisplayName(Context ctx, Uri uri, String fallback) {
+        String fb = fallback == null ? "" : fallback;
+        if (uri == null) return fb;
+        String scheme = uri.getScheme();
+        if ("file".equalsIgnoreCase(scheme)) {
+            String path = uri.getPath();
+            if (path != null && !path.isEmpty()) {
+                String name = new File(path).getName();
+                if (!name.isEmpty()) return name;
+            }
+            return fb;
+        }
+        if (ctx != null && "content".equalsIgnoreCase(scheme)) {
+            Cursor c = null;
+            try {
+                c = ctx.getContentResolver().query(
+                        uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
+                if (c != null && c.moveToFirst()) {
+                    int idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    if (idx >= 0 && !c.isNull(idx)) {
+                        String raw = c.getString(idx);
+                        String cleaned = cleanRawSegment(raw, "");
+                        if (!cleaned.isEmpty()) return cleaned;
+                    }
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                if (c != null) try { c.close(); } catch (Throwable ignored) {}
+            }
+        }
+        String seg = uri.getLastPathSegment();
+        try {
+            if (seg != null) seg = Uri.decode(seg);
+        } catch (Throwable ignored) {}
+        return cleanRawSegment(seg, fb);
+    }
 
     public static void add(Context ctx, String uri, String label) {
         add(ctx, uri, label, "", false);

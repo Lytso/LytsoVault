@@ -70,8 +70,10 @@ public final class KdbxCodec {
             int id = fileBytes[pos++] & 0xFF;
             int len;
             if (major >= 4) {
+                if (pos + 4 > fileBytes.length) throw new IOException("Truncated KDBX 4 header length");
                 len = Bytes.readI32LE(fileBytes, pos); pos += 4;
             } else {
+                if (pos + 2 > fileBytes.length) throw new IOException("Truncated KDBX 3 header length");
                 len = Bytes.readU16LE(fileBytes, pos); pos += 2;
             }
             if (len < 0 || pos + len > fileBytes.length) {
@@ -87,9 +89,11 @@ public final class KdbxCodec {
                     db.comment = val;
                     break;
                 case KdbxConstants.HDR_CIPHER_ID:
+                    if (val.length != 16) throw new IOException("Invalid CipherID length: " + val.length);
                     db.cipherId = val;
                     break;
                 case KdbxConstants.HDR_COMPRESSION_FLAGS:
+                    if (val.length < 4) throw new IOException("Invalid CompressionFlags length");
                     db.compressionFlags = Bytes.readI32LE(val, 0);
                     break;
                 case KdbxConstants.HDR_MASTER_SEED:
@@ -99,6 +103,7 @@ public final class KdbxCodec {
                     db.transformSeed = val;
                     break;
                 case KdbxConstants.HDR_TRANSFORM_ROUNDS:
+                    if (val.length < 8) throw new IOException("Invalid TransformRounds length");
                     db.transformRounds = Bytes.readI64LE(val, 0);
                     break;
                 case KdbxConstants.HDR_ENCRYPTION_IV:
@@ -111,10 +116,15 @@ public final class KdbxCodec {
                     streamStartBytes = val;
                     break;
                 case KdbxConstants.HDR_INNER_RANDOM_STREAM_ID:
+                    if (val.length < 4) throw new IOException("Invalid InnerRandomStreamID length");
                     db.innerStreamId = Bytes.readI32LE(val, 0);
                     break;
                 case KdbxConstants.HDR_KDF_PARAMETERS:
-                    db.kdfParameters = VariantDictionary.decode(val);
+                    try {
+                        db.kdfParameters = VariantDictionary.decode(val);
+                    } catch (RuntimeException e) {
+                        throw new IOException("Corrupt KDF parameters: " + e.getMessage(), e);
+                    }
                     break;
                 case KdbxConstants.HDR_PUBLIC_CUSTOM_DATA:
                     db.publicCustomData = val;
@@ -124,6 +134,12 @@ public final class KdbxCodec {
                     break;
             }
             if (id == KdbxConstants.HDR_END) break;
+        }
+        if (masterSeed == null || encIv == null || db.cipherId == null) {
+            throw new IOException("Missing required KDBX header field");
+        }
+        if (major < 4 && (db.transformSeed == null || streamStartBytes == null)) {
+            throw new IOException("Missing required KDBX 3 header field");
         }
 
         byte[] headerBytes = Arrays.copyOfRange(fileBytes, 0, pos);
@@ -166,6 +182,9 @@ public final class KdbxCodec {
             innerKey = null;
             while (ipos < payload.length) {
                 int iid = payload[ipos++] & 0xFF;
+                if (ipos + 4 > payload.length) {
+                    throw new IOException("Truncated KDBX 4 inner header length");
+                }
                 int ilen = Bytes.readI32LE(payload, ipos); ipos += 4;
                 if (ilen < 0 || ipos + ilen > payload.length) {
                     throw new IOException("Corrupt KDBX 4 inner header");
@@ -174,6 +193,7 @@ public final class KdbxCodec {
                 ipos += ilen;
                 if (iid == KdbxConstants.IHDR_END) break;
                 else if (iid == KdbxConstants.IHDR_INNER_RANDOM_STREAM_ID) {
+                    if (ival.length < 4) throw new IOException("Invalid inner stream ID length");
                     db.innerStreamId = Bytes.readI32LE(ival, 0);
                 } else if (iid == KdbxConstants.IHDR_INNER_RANDOM_STREAM_KEY) {
                     innerKey = ival;
@@ -335,6 +355,7 @@ public final class KdbxCodec {
 
     public static byte[] deriveTransformedKey(KdbxDatabase db, byte[] composite) throws IOException {
         if (!db.isKdbx4()) {
+            if (db.transformSeed == null) throw new IOException("Missing KDBX 3 TransformSeed");
             return AesKdf.transform(composite, db.transformSeed, db.transformRounds);
         }
         if (db.kdfParameters == null) throw new IOException("Missing KDF parameters");

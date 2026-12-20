@@ -34,9 +34,12 @@ import com.lytso.vault.kdbx.KdbxDatabase;
 import java.io.File;
 import java.io.OutputStream;
 import java.text.DateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public final class MainActivity extends Activity {
     private static final int REQ_OPEN_KDBX = 101;
@@ -47,6 +50,7 @@ public final class MainActivity extends Activity {
     private KdbxDatabase pendingNewDb;
     private String pendingNewPw;
     private String pendingNewName;
+    private final Set<String> attemptedHealUris = new HashSet<String>();
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -179,11 +183,18 @@ public final class MainActivity extends Activity {
             if (!recents.isEmpty()) {
                 body.addView(UiKit.sectionLabel(this, theme, getString(R.string.label_recent_vaults)));
                 DateFormat df = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Locale.getDefault());
+                final List<RecentVaultsStore.Entry> toHeal = new ArrayList<RecentVaultsStore.Entry>();
                 for (final RecentVaultsStore.Entry r : recents) {
                     boolean fastExists = r.uri.startsWith("file://")
                             ? RecentVaultsStore.isAccessible(this, r.uri) : true;
                     boolean isDefault = r.uri.equals(defaultUri);
-                    String title = (isDefault ? "★ " : "") + r.label;
+                    String displayLabel = r.label;
+                    if (RecentVaultsStore.isRawDocumentLabel(displayLabel)) {
+                        displayLabel = RecentVaultsStore.cleanRawSegment(displayLabel, "vault.kdbx");
+                        if (attemptedHealUris.add(r.uri)) toHeal.add(r);
+                    }
+                    final String finalLabel = displayLabel;
+                    String title = (isDefault ? "★ " : "") + finalLabel;
                     String sub = (fastExists ? df.format(new Date(r.lastOpened)) : getString(R.string.label_file_missing))
                             + (r.keyfileUri.isEmpty() ? "" : " • " + getString(R.string.label_keyfile_badge));
                     LinearLayout row = UiKit.actionRow(this, theme,
@@ -191,7 +202,7 @@ public final class MainActivity extends Activity {
                             title, sub, fastExists ? (isDefault ? theme.warn : theme.accent) : theme.danger,
                             new View.OnClickListener() {
                                 @Override public void onClick(View v) {
-                                    openUnlock(Uri.parse(r.uri), r.label, r.keyfileUri);
+                                    openUnlock(Uri.parse(r.uri), finalLabel, r.keyfileUri);
                                 }
                             });
                     row.setOnLongClickListener(new View.OnLongClickListener() {
@@ -201,6 +212,9 @@ public final class MainActivity extends Activity {
                         }
                     });
                     body.addView(row);
+                }
+                if (!toHeal.isEmpty()) {
+                    healRawRecentLabelsAsync(toHeal);
                 }
             }
         }
@@ -221,6 +235,32 @@ public final class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         UiKit.attachRoot(this, outer, theme);
+    }
+
+    private void healRawRecentLabelsAsync(final List<RecentVaultsStore.Entry> entries) {
+        final Context appCtx = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                boolean changed = false;
+                for (RecentVaultsStore.Entry e : entries) {
+                    try {
+                        String resolved = RecentVaultsStore.resolveDisplayName(appCtx, Uri.parse(e.uri), "");
+                        if (!resolved.isEmpty() && !RecentVaultsStore.isRawDocumentLabel(resolved)
+                                && !resolved.equals(e.label)) {
+                            RecentVaultsStore.rename(appCtx, e.uri, resolved);
+                            changed = true;
+                        }
+                    } catch (Throwable ignored) {}
+                }
+                if (changed) {
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            if (UiKit.isAlive(MainActivity.this)) buildUi();
+                        }
+                    });
+                }
+            }
+        }).start();
     }
 
     private void showRecentMenu(final RecentVaultsStore.Entry r) {
@@ -297,10 +337,7 @@ public final class MainActivity extends Activity {
         } catch (Throwable ignored) {}
 
         if (reqCode == REQ_OPEN_KDBX) {
-            String seg = uri.getLastPathSegment();
-            String label = (seg == null || seg.isEmpty()) ? "vault.kdbx" : seg;
-            int sl = label.lastIndexOf('/');
-            if (sl >= 0) label = label.substring(sl + 1);
+            String label = RecentVaultsStore.resolveDisplayName(this, uri, "vault.kdbx");
             openUnlock(uri, label, "");
         } else if (reqCode == REQ_CREATE_KDBX && pendingNewDb != null) {
             final KdbxDatabase db = pendingNewDb;

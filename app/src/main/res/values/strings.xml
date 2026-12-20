@@ -343,7 +343,7 @@
     <string name="gen_space">Space</string>
     <string name="gen_specials">Special symbols (!@#$…)</string>
     <string name="gen_brackets">Brackets (()[]{}&lt;&gt;)</string>
-    <string name="gen_extended">Extended ASCII</string>
+    <string name="gen_extended">Extended ASCII (Ë, ç, ÿ — may fail on older sites)</string>
     <string name="gen_at_least_one">At least one from each group</string>
     <string name="gen_exclude_ambiguous">Exclude ambiguous (0Oo1lI|)</string>
     <string name="gen_consider">Extra characters to include</string>
@@ -527,7 +527,7 @@
     <string name="crash_no_browser">No browser found — the report was copied.</string>
     <string name="crash_no_app">No app found to share.</string>
 
-    <string name="about_body">LytsoVault v2.6.0
+    <string name="about_body">LytsoVault v2.7.0
 Pure native Android SDK password vault — zero AndroidX, Material, Kotlin stdlib, OkHttp, Room, or BouncyCastle.
 
 • Single-variant build (com.lytso.vault)
@@ -563,9 +563,9 @@ Argon2 C core adapted under GPL-3.0 / CC0.</string>
     <string name="label_unsaved_short">Unsaved</string>
     <string name="label_saved_short">Saved</string>
     <string name="label_keyfile_badge">KEYFILE</string>
-    <string name="label_version_label">LytsoVault v2.6.0</string>
+    <string name="label_version_label">LytsoVault v2.7.0</string>
     <string name="label_about_subtitle">Pure Classic Native Android SDK • Zero Runtime Bloat</string>
-    <string name="label_main_footer">LytsoVault v2.6.0 • KDBX 3.1 / 4.0 / 4.1 • Native SDK</string>
+    <string name="label_main_footer">LytsoVault v2.7.0 • KDBX 3.1 / 4.0 / 4.1 • Native SDK</string>
 
     <string name="label_yes">Yes</string>
     <string name="label_no">No</string>

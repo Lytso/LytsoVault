@@ -227,6 +227,12 @@ public final class Twofish {
     }
 
     public byte[] encryptCbcPkcs7(byte[] iv16, byte[] plaintext) {
+        if (iv16 == null || iv16.length < 16) {
+            throw new IllegalArgumentException("Twofish CBC requires 16-byte IV");
+        }
+        if (plaintext == null) {
+            throw new IllegalArgumentException("Null plaintext");
+        }
         int pad = 16 - (plaintext.length % 16);
         byte[] padded = Arrays.copyOf(plaintext, plaintext.length + pad);
         Arrays.fill(padded, plaintext.length, padded.length, (byte) pad);
@@ -245,7 +251,10 @@ public final class Twofish {
     }
 
     public byte[] decryptCbcPkcs7(byte[] iv16, byte[] ciphertext) {
-        if (ciphertext.length == 0 || (ciphertext.length % 16) != 0) {
+        if (iv16 == null || iv16.length < 16) {
+            throw new IllegalArgumentException("Twofish CBC requires 16-byte IV");
+        }
+        if (ciphertext == null || ciphertext.length == 0 || (ciphertext.length % 16) != 0) {
             throw new IllegalArgumentException("Invalid Twofish CBC length");
         }
         byte[] out = new byte[ciphertext.length];

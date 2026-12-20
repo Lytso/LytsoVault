@@ -52,6 +52,7 @@ import com.lytso.vault.core.AppPrefs;
 import com.lytso.vault.core.BiometricHelper;
 import com.lytso.vault.core.ClipboardGuard;
 import com.lytso.vault.core.KeyboardEntryHolder;
+import com.lytso.vault.core.RecentVaultsStore;
 import com.lytso.vault.core.VaultSession;
 import com.lytso.vault.crypto.Bytes;
 import com.lytso.vault.crypto.Totp;
@@ -493,7 +494,9 @@ public final class VaultActivity extends Activity {
                 UiKit.matchWrap(UiKit.dp(this, 3), UiKit.dp(this, 6)));
 
         String loc = VaultSession.managedFile != null ? VaultSession.managedFile.getName()
-                : (VaultSession.sourceUri != null ? VaultSession.sourceUri.getLastPathSegment() : "");
+                : (VaultSession.sourceUri != null
+                        ? RecentVaultsStore.resolveDisplayName(this, VaultSession.sourceUri, VaultSession.vaultLabel)
+                        : "");
         if (loc != null && !loc.isEmpty()) {
             TextView tvLoc = UiKit.text(this, loc, 11.5f, theme.textDim, false);
             tvLoc.setMaxLines(1);
@@ -1633,7 +1636,7 @@ public final class VaultActivity extends Activity {
                     byte[] bytes = VaultSession.readUri(VaultActivity.this, uri);
                     if (bytes.length > 512 * 1024) throw new IllegalArgumentException(getString(R.string.label_icon_too_large));
                     if (VaultSession.database == null) throw new IllegalStateException(getString(R.string.label_vault_locked_err));
-                    VaultSession.database.addCustomIcon(bytes, uri.getLastPathSegment());
+                    VaultSession.database.addCustomIcon(bytes, RecentVaultsStore.resolveDisplayName(VaultActivity.this, uri, "icon.png"));
                     KeePassIcons.clearCache();
                     runOnUiThread(() -> {
                         if (!UiKit.isAlive(VaultActivity.this)) return;

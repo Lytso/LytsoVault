@@ -168,7 +168,8 @@ public final class S3CompatibleProvider implements CloudStorageProvider {
             }
             if (code == 404) return SyncModels.UploadResult.notFound("HTTP 404");
             if (code < 200 || code >= 300) return SyncModels.UploadResult.error("S3 PUT HTTP " + code);
-            return SyncModels.UploadResult.success(SyncModels.normalizeEtag(conn.getHeaderField("ETag")));
+            String rawEtag = conn.getHeaderField("ETag");
+            return SyncModels.UploadResult.success(SyncModels.normalizeEtag(rawEtag), SyncModels.isWeakEtag(rawEtag));
         } catch (Exception e) {
             return SyncModels.UploadResult.error(e.getMessage() == null ? "S3 upload failed" : e.getMessage());
         } finally {

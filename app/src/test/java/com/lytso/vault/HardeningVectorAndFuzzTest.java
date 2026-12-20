@@ -435,6 +435,7 @@ public class HardeningVectorAndFuzzTest {
 
             SyncModels.UploadResult u1 = s3.uploadAtomic(f1, null, true);
             assertEquals(SyncModels.UploadResult.Kind.SUCCESS, u1.kind);
+            assertFalse(u1.etagWeak);
             assertNotNull(u1.etag);
             assertTrue(server.lastAuthHeader.startsWith("AWS4-HMAC-SHA256 "));
             assertEquals("/my-bucket/My%20Vault/cofre%202026.kdbx", server.lastPath);
@@ -462,6 +463,7 @@ public class HardeningVectorAndFuzzTest {
 
             SyncModels.UploadResult du1 = dav.uploadAtomic(f1, null, true);
             assertEquals(SyncModels.UploadResult.Kind.SUCCESS, du1.kind);
+            assertTrue(du1.etagWeak);
             assertTrue(server.lastAuthHeader.startsWith("Basic "));
             assertEquals("identity", server.lastAcceptEncoding);
             assertEquals("/dav/Cofre%20Pessoal/test.kdbx", server.lastPath);

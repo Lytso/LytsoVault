@@ -122,6 +122,7 @@ public final class SyncModels {
             this.etagWeak = etagWeak;
         }
         public static UploadResult success(String etag) { return new UploadResult(Kind.SUCCESS, etag, null, false); }
+        public static UploadResult success(String etag, boolean etagWeak) { return new UploadResult(Kind.SUCCESS, etag, null, etagWeak); }
         public static UploadResult conflict(String etag, String msg) { return new UploadResult(Kind.CONFLICT, etag, msg, false); }
         public static UploadResult conflict(String etag, String msg, boolean etagWeak) { return new UploadResult(Kind.CONFLICT, etag, msg, etagWeak); }
         public static UploadResult notFound(String msg) { return new UploadResult(Kind.NOT_FOUND, null, msg, false); }

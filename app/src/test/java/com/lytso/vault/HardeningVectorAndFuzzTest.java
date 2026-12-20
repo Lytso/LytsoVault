@@ -463,6 +463,7 @@ public class HardeningVectorAndFuzzTest {
             SyncModels.UploadResult du1 = dav.uploadAtomic(f1, null, true);
             assertEquals(SyncModels.UploadResult.Kind.SUCCESS, du1.kind);
             assertTrue(server.lastAuthHeader.startsWith("Basic "));
+            assertEquals("identity", server.lastAcceptEncoding);
             assertEquals("/dav/Cofre%20Pessoal/test.kdbx", server.lastPath);
             assertEquals(SyncModels.UploadResult.Kind.CONFLICT, dav.uploadAtomic(f1, "bad-etag", false).kind);
 
@@ -587,6 +588,9 @@ public class HardeningVectorAndFuzzTest {
                     c -> {},
                     (l, r, m) -> AtomicVaultStorage.copyFileAtomically(l, m, null, null, true));
             assertEquals(SyncModels.SyncOutcome.Kind.CONFLICT_SAVED, weakOut.kind);
+            assertNotNull(weakOut.message);
+            assertTrue("Expected weak ETag diagnostic hint, got: " + weakOut.message,
+                    weakOut.message.contains("weak ETag") && weakOut.message.contains("gzip/brotli"));
             assertNotNull(weakOut.conflictFile);
             assertTrue(weakOut.conflictFile.exists());
             assertTrue(weakLocal.exists());
@@ -698,6 +702,7 @@ public class HardeningVectorAndFuzzTest {
         volatile int putPreDelayMs = 0;
         volatile int version = 0;
         volatile String lastAuthHeader = "";
+        volatile String lastAcceptEncoding = "";
         volatile String lastPath = "";
 
         MockAtomicHttpServer() throws IOException {
@@ -717,6 +722,7 @@ public class HardeningVectorAndFuzzTest {
             conflicts412.set(0);
             blindWrites.set(0);
             lastAuthHeader = "";
+            lastAcceptEncoding = "";
             lastPath = "";
         }
 
@@ -768,6 +774,7 @@ public class HardeningVectorAndFuzzTest {
 
                 lastPath = path;
                 if (headers.containsKey("authorization")) lastAuthHeader = headers.get("authorization");
+                if (headers.containsKey("accept-encoding")) lastAcceptEncoding = headers.get("accept-encoding");
 
                 if ("GET".equals(method) && query.contains("versioning=")) {
                     byte[] xml = Bytes.utf8("<VersioningConfiguration><Status>Enabled</Status></VersioningConfiguration>");

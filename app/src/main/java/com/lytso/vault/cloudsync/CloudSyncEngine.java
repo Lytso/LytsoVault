@@ -132,7 +132,7 @@ public final class CloudSyncEngine {
                     persistence.updateConfig(cfg.copy());
                     return SyncModels.SyncOutcome.uploaded(up.etag);
                 } else if (up.kind == SyncModels.UploadResult.Kind.CONFLICT) {
-                    return runMergeLoop(cfg, activeLocal, provider, ring, tmpDir, conflictsDir, persistence, merger);
+                    return runMergeLoop(cfg, activeLocal, provider, ring, tmpDir, conflictsDir, persistence, merger, up.etagWeak);
                 } else if (up.kind == SyncModels.UploadResult.Kind.NOT_FOUND) {
                     cfg.autoSyncEnabled = false;
                     cfg.syncState = SyncModels.SyncState.REMOTE_MISSING;
@@ -200,6 +200,7 @@ public final class CloudSyncEngine {
                 }
             }
 
+            boolean sawWeakEtag = remoteMeta.etagWeak;
             if (!remoteChanged && localChanged && cfg.lastEtag != null) {
                 SyncModels.UploadResult up = provider.uploadAtomic(activeLocal, cfg.lastEtag, false);
                 if (up.kind == SyncModels.UploadResult.Kind.SUCCESS) {
@@ -222,10 +223,11 @@ public final class CloudSyncEngine {
                     persistence.updateConfig(cfg.copy());
                     return SyncModels.SyncOutcome.error(up.message);
                 }
+                sawWeakEtag |= up.etagWeak;
                 // CONFLICT falls through to silent merge loop
             }
 
-            return runMergeLoop(cfg, activeLocal, provider, ring, tmpDir, conflictsDir, persistence, merger);
+            return runMergeLoop(cfg, activeLocal, provider, ring, tmpDir, conflictsDir, persistence, merger, sawWeakEtag);
         }
     }
 
@@ -269,11 +271,13 @@ public final class CloudSyncEngine {
             File tmpDir,
             File conflictsDir,
             ConfigPersistence persistence,
-            DatabaseMerger merger
+            DatabaseMerger merger,
+            boolean initialWeakEtag
     ) {
         File remoteTmp = new File(tmpDir, cfg.vaultId + "_remote.kdbx.tmp");
         File mergedTmp = new File(tmpDir, cfg.vaultId + "_merged.kdbx.tmp");
         boolean downloadedRemote = false;
+        boolean sawWeakEtag = initialWeakEtag;
 
         try {
             for (int attempt = 1; attempt <= maxMergeAttempts; attempt++) {
@@ -294,6 +298,7 @@ public final class CloudSyncEngine {
                     return SyncModels.SyncOutcome.error(dl.message);
                 }
                 downloadedRemote = true;
+                sawWeakEtag |= dl.etagWeak;
 
                 if (!SyncModels.isLikelyKeePassFile(remoteTmp)) {
                     cfg.syncState = SyncModels.SyncState.ERROR;
@@ -354,6 +359,7 @@ public final class CloudSyncEngine {
                     persistence.updateConfig(cfg.copy());
                     return SyncModels.SyncOutcome.error(up.message);
                 }
+                sawWeakEtag |= up.etagWeak;
                 // CONFLICT -> loop retries up to maxMergeAttempts
             }
 
@@ -361,7 +367,8 @@ public final class CloudSyncEngine {
                     ? AtomicVaultStorage.saveConflictCopy(remoteTmp, conflictsDir, cfg.localFileName, System.currentTimeMillis())
                     : new File(conflictsDir, cfg.vaultId + "_conflict_unavailable.kdbx");
             cfg.syncState = SyncModels.SyncState.CONFLICT_SAVED;
-            cfg.lastError = "Conflict persisted after " + maxMergeAttempts + " attempts";
+            cfg.lastError = "Conflict persisted after " + maxMergeAttempts + " attempts"
+                    + (sawWeakEtag ? " — server returned weak ETag (W/\"...\"); check reverse-proxy gzip/brotli compression." : "");
             cfg.lastMergeAttempts = maxMergeAttempts;
             persistence.updateConfig(cfg.copy());
             return SyncModels.SyncOutcome.conflict(conflict, maxMergeAttempts, cfg.lastError);

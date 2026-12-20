@@ -232,7 +232,7 @@ jobs:
       - name: Collect APKs, checksums and REAL size audit
         run: |
           mkdir -p dist
-          VER="${GITHUB_REF_NAME:-v2.7.1}"
+          VER="${GITHUB_REF_NAME:-v2.7.2}"
           cp app/build/outputs/apk/debug/*.apk "dist/LytsoVault-${VER}-debug.apk"
           cp app/build/outputs/apk/release/*.apk "dist/LytsoVault-${VER}-release.apk"
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
@@ -241,7 +241,7 @@ jobs:
           python3 - <<'PY' > dist/SIZE_REPORT.txt
           import zipfile, os
           from collections import defaultdict
-          p = f"dist/LytsoVault-{os.environ.get('VER','v2.7.1')}-release.apk"
+          p = f"dist/LytsoVault-{os.environ.get('VER','v2.7.2')}-release.apk"
           if not os.path.exists(p):
               import glob
               p = sorted(glob.glob("dist/*-release.apk"))[0]
@@ -276,16 +276,15 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.7.1' }}
-          name: LytsoVault ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.7.1' }} (Native Zero-Bloat)
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.7.2' }}
+          name: LytsoVault ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.7.2' }} (Native Zero-Bloat)
           draft: false
           prerelease: false
           files: dist/*
           body: |
             **LytsoVault** — single-variant (`com.lytso.vault`) pure native Android SDK edition (zero AndroidX, Material, Kotlin stdlib, OkHttp, WorkManager, Room, Joda-Time, nbvcxz, or BouncyCastle in runtime).
 
-            - Full official 1998 Schneier / NIST AES submission Twofish-256 KAT suite in test resources (0 bytes in APK): `ecb_tbl.txt` (49), `ecb_vt.txt` (128), `ecb_vk.txt` (256) — 433 encrypt+decrypt vectors
-            - Real multi-block KDBX 4.x HMAC boundary test (>2 MiB uncompressed attachment + exact 1 MiB attachment crossing ≥4 1 MiB blocks, verifying block-1 tamper & block 0/1 swap rejection)
-            - Explicit `SecurityException` handling for revoked SAF permissions in `RecentVaultsStore.resolveDisplayName`
-            - `SyncModels.isWeakEtag` + RFC 9110 §13.1.1 strict weak-ETag `412` conflict-copy regression test (never blind-uploads)
+            - Propagate `etagWeak` flag from S3/WebDAV `HEAD`/`GET`/`412` responses into `CloudSyncEngine`: repeated `CONFLICT_SAVED` caused by weak `W/"..."` ETags now surfaces an explicit hint to check reverse-proxy gzip/brotli compression
+            - Send `Accept-Encoding: identity` on WebDAV requests so compression proxies avoid downgrading strong ETags on encrypted `.kdbx` files
+            - Regression assertions in `HardeningVectorAndFuzzTest` verifying both `Accept-Encoding: identity` and the weak-ETag diagnostic hint
             - Signed by **Lytso** (GPL-3.0). Signing mode: `${{ steps.keystore.outputs.mode }}`.

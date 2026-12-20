@@ -97,10 +97,15 @@ public final class SyncModels {
         public final String etag;
         public final Long size;
         public final boolean trashed;
+        public final boolean etagWeak;
         public CloudObjectMeta(String etag, Long size, boolean trashed) {
+            this(etag, size, trashed, false);
+        }
+        public CloudObjectMeta(String etag, Long size, boolean trashed, boolean etagWeak) {
             this.etag = etag;
             this.size = size;
             this.trashed = trashed;
+            this.etagWeak = etagWeak;
         }
     }
 
@@ -109,15 +114,18 @@ public final class SyncModels {
         public final Kind kind;
         public final String etag;
         public final String message;
-        private UploadResult(Kind kind, String etag, String message) {
+        public final boolean etagWeak;
+        private UploadResult(Kind kind, String etag, String message, boolean etagWeak) {
             this.kind = kind;
             this.etag = etag;
             this.message = message;
+            this.etagWeak = etagWeak;
         }
-        public static UploadResult success(String etag) { return new UploadResult(Kind.SUCCESS, etag, null); }
-        public static UploadResult conflict(String etag, String msg) { return new UploadResult(Kind.CONFLICT, etag, msg); }
-        public static UploadResult notFound(String msg) { return new UploadResult(Kind.NOT_FOUND, null, msg); }
-        public static UploadResult error(String msg) { return new UploadResult(Kind.ERROR, null, msg); }
+        public static UploadResult success(String etag) { return new UploadResult(Kind.SUCCESS, etag, null, false); }
+        public static UploadResult conflict(String etag, String msg) { return new UploadResult(Kind.CONFLICT, etag, msg, false); }
+        public static UploadResult conflict(String etag, String msg, boolean etagWeak) { return new UploadResult(Kind.CONFLICT, etag, msg, etagWeak); }
+        public static UploadResult notFound(String msg) { return new UploadResult(Kind.NOT_FOUND, null, msg, false); }
+        public static UploadResult error(String msg) { return new UploadResult(Kind.ERROR, null, msg, false); }
     }
 
     public static final class DownloadResult {
@@ -127,18 +135,23 @@ public final class SyncModels {
         public final String etag;
         public final String sha256;
         public final String message;
-        private DownloadResult(Kind kind, File file, String etag, String sha256, String message) {
+        public final boolean etagWeak;
+        private DownloadResult(Kind kind, File file, String etag, String sha256, String message, boolean etagWeak) {
             this.kind = kind;
             this.file = file;
             this.etag = etag;
             this.sha256 = sha256;
             this.message = message;
+            this.etagWeak = etagWeak;
         }
         public static DownloadResult success(File file, String etag, String sha256) {
-            return new DownloadResult(Kind.SUCCESS, file, etag, sha256, null);
+            return new DownloadResult(Kind.SUCCESS, file, etag, sha256, null, false);
         }
-        public static DownloadResult notFound(String msg) { return new DownloadResult(Kind.NOT_FOUND, null, null, null, msg); }
-        public static DownloadResult error(String msg) { return new DownloadResult(Kind.ERROR, null, null, null, msg); }
+        public static DownloadResult success(File file, String etag, String sha256, boolean etagWeak) {
+            return new DownloadResult(Kind.SUCCESS, file, etag, sha256, null, etagWeak);
+        }
+        public static DownloadResult notFound(String msg) { return new DownloadResult(Kind.NOT_FOUND, null, null, null, msg, false); }
+        public static DownloadResult error(String msg) { return new DownloadResult(Kind.ERROR, null, null, null, msg, false); }
     }
 
     public static final class SnapshotMeta {

@@ -43,6 +43,8 @@ public final class WebDavProvider implements CloudStorageProvider {
         conn.setConnectTimeout(15000);
         conn.setReadTimeout(30000);
         conn.setUseCaches(false);
+        // Avoid HTTP gzip/brotli proxies downgrading strong ETags on already-encrypted KDBX blobs.
+        conn.setRequestProperty("Accept-Encoding", "identity");
         if (!username.isEmpty() || !password.isEmpty()) {
             String auth = Bytes.toBase64(Bytes.utf8(username + ":" + password));
             conn.setRequestProperty("Authorization", "Basic " + auth);
@@ -57,9 +59,10 @@ public final class WebDavProvider implements CloudStorageProvider {
             int code = conn.getResponseCode();
             if (code == 404) return null;
             if (code < 200 || code >= 300) throw new IllegalStateException("WebDAV HEAD HTTP " + code);
-            String etag = SyncModels.normalizeEtag(conn.getHeaderField("ETag"));
+            String rawEtag = conn.getHeaderField("ETag");
+            String etag = SyncModels.normalizeEtag(rawEtag);
             long len = conn.getContentLengthLong();
-            return new SyncModels.CloudObjectMeta(etag, len >= 0 ? len : null, false);
+            return new SyncModels.CloudObjectMeta(etag, len >= 0 ? len : null, false, SyncModels.isWeakEtag(rawEtag));
         } finally {
             closeErrorStream(conn);
             conn.disconnect();
@@ -74,7 +77,8 @@ public final class WebDavProvider implements CloudStorageProvider {
             int code = conn.getResponseCode();
             if (code == 404) return SyncModels.DownloadResult.notFound("HTTP 404");
             if (code < 200 || code >= 300) return SyncModels.DownloadResult.error("WebDAV GET HTTP " + code);
-            String etag = SyncModels.normalizeEtag(conn.getHeaderField("ETag"));
+            String rawEtag = conn.getHeaderField("ETag");
+            String etag = SyncModels.normalizeEtag(rawEtag);
             InputStream in = conn.getInputStream();
             FileOutputStream out = new FileOutputStream(destination);
             try {
@@ -87,7 +91,8 @@ public final class WebDavProvider implements CloudStorageProvider {
                 out.close();
                 in.close();
             }
-            return SyncModels.DownloadResult.success(destination, etag, SyncModels.sha256File(destination));
+            return SyncModels.DownloadResult.success(destination, etag, SyncModels.sha256File(destination),
+                    SyncModels.isWeakEtag(rawEtag));
         } catch (Exception e) {
             return SyncModels.DownloadResult.error(e.getMessage() == null ? "WebDAV download failed" : e.getMessage());
         } finally {
@@ -124,7 +129,9 @@ public final class WebDavProvider implements CloudStorageProvider {
             }
             int code = conn.getResponseCode();
             if (code == 412 || code == 409) {
-                return SyncModels.UploadResult.conflict(SyncModels.normalizeEtag(conn.getHeaderField("ETag")), "HTTP " + code);
+                String rawEtag = conn.getHeaderField("ETag");
+                return SyncModels.UploadResult.conflict(SyncModels.normalizeEtag(rawEtag), "HTTP " + code,
+                        SyncModels.isWeakEtag(rawEtag));
             }
             if (code == 404) return SyncModels.UploadResult.notFound("HTTP 404");
             if (code < 200 || code >= 300) return SyncModels.UploadResult.error("WebDAV PUT HTTP " + code);
